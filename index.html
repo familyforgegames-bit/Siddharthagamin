@@ -214,82 +214,6 @@ button,a,[role=button],input,select,summary,label{touch-action:manipulation;-web
   </div>
 </section>
 
-<!-- NEWS & COMMUNITY HALL OF FAME SECTION -->
-<section id="news" class="view">
-  <div class="mb-8">
-    <h2 class="font-orbitron font-black text-3xl text-white mb-2">Minecraft News &amp; Wall of Fame</h2>
-    <p class="text-gray-400 text-sm">Honoring our top TikTok supporters, daily achievements, and channel news.</p>
-  </div>
-
-  <div class="mb-12 p-6 rounded-3xl bg-brand-card border border-brand-purple/40 shadow-xl">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-gray-800">
-      <div>
-        <h3 class="font-orbitron font-bold text-xl text-white flex items-center gap-2">
-          <i class="fa-solid fa-crown text-brand-gold"></i> Gifter Hall of Fame
-        </h3>
-        <p class="text-xs text-gray-400 mt-1">Our permanent record honoring top TikTok live supporters!</p>
-      </div>
-      <span class="text-xs font-mono text-brand-cyan bg-brand-cyan/10 border border-brand-cyan/30 px-3 py-1 rounded-full">Updated Daily</span>
-    </div>
-
-    <div class="grid md:grid-cols-3 gap-5">
-      <div class="p-5 rounded-2xl bg-gradient-to-b from-amber-500/10 via-brand-card to-brand-card border border-amber-500/40 text-center relative overflow-hidden">
-        <div class="absolute -top-3 -right-3 w-12 h-12 bg-amber-500/20 rounded-full blur-xl"></div>
-        <span class="w-10 h-10 mx-auto rounded-full bg-brand-gold text-brand-dark font-orbitron font-black flex items-center justify-center text-lg mb-3 shadow-lg">1</span>
-        <h4 class="font-orbitron font-bold text-white text-base">@TopSupporter1</h4>
-        <span class="inline-block text-[11px] font-mono text-brand-gold bg-amber-500/10 px-2.5 py-0.5 rounded-full mt-1">MVP Gifter</span>
-        <p class="text-xs text-gray-400 mt-3">Special thanks for supporting our daily 5 PM Minecraft streams!</p>
-      </div>
-
-      <div class="p-5 rounded-2xl bg-gradient-to-b from-gray-400/10 via-brand-card to-brand-card border border-gray-500/40 text-center">
-        <span class="w-10 h-10 mx-auto rounded-full bg-gray-300 text-brand-dark font-orbitron font-black flex items-center justify-center text-lg mb-3 shadow-lg">2</span>
-        <h4 class="font-orbitron font-bold text-white text-base">@AwesomeGifter</h4>
-        <span class="inline-block text-[11px] font-mono text-gray-300 bg-gray-500/10 px-2.5 py-0.5 rounded-full mt-1">Legend Gifter</span>
-        <p class="text-xs text-gray-400 mt-3">Thank you for always bringing high energy to the TikTok live chat!</p>
-      </div>
-
-      <div class="p-5 rounded-2xl bg-gradient-to-b from-amber-700/10 via-brand-card to-brand-card border border-amber-700/40 text-center">
-        <span class="w-10 h-10 mx-auto rounded-full bg-amber-700 text-white font-orbitron font-black flex items-center justify-center text-lg mb-3 shadow-lg">3</span>
-        <h4 class="font-orbitron font-bold text-white text-base">@LoyalForgeFan</h4>
-        <span class="inline-block text-[11px] font-mono text-amber-500 bg-amber-700/10 px-2.5 py-0.5 rounded-full mt-1">Super Gifter</span>
-        <p class="text-xs text-gray-400 mt-3">Always supporting Lionforge and Luanforge during stream battles!</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="mb-12">
-    <h3 class="font-orbitron font-bold text-xl text-white mb-4 flex items-center gap-2">
-      <i class="fa-solid fa-trophy text-brand-cyan"></i> Channel Milestones
-    </h3>
-    <div class="grid sm:grid-cols-3 gap-4">
-      <div class="p-4 rounded-xl bg-brand-card border border-gray-800 flex items-center gap-3">
-        <span class="w-10 h-10 rounded-lg bg-brand-cyan/15 text-brand-cyan flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-users"></i></span>
-        <div>
-          <div class="font-orbitron font-bold text-white text-sm">TikTok Squad Growth</div>
-          <div class="text-xs text-gray-400">Growing strong everyday @familyforge22</div>
-        </div>
-      </div>
-      <div class="p-4 rounded-xl bg-brand-card border border-gray-800 flex items-center gap-3">
-        <span class="w-10 h-10 rounded-lg bg-brand-pink/15 text-brand-pink flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-clock"></i></span>
-        <div>
-          <div class="font-orbitron font-bold text-white text-sm">Daily 5 PM Routine</div>
-          <div class="text-xs text-gray-400">Consistent squad Minecraft live sessions</div>
-        </div>
-      </div>
-      <div class="p-4 rounded-xl bg-brand-card border border-gray-800 flex items-center gap-3">
-        <span class="w-10 h-10 rounded-lg bg-brand-purple/15 text-brand-purple flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-star"></i></span>
-        <div>
-          <div class="font-orbitron font-bold text-white text-sm">Community Unity</div>
-          <div class="text-xs text-gray-400">100% Minecraft-friendly vibes always</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <h3 class="font-orbitron font-bold text-xl text-white mb-4">Latest News</h3>
-  <div class="grid md:grid-cols-3 gap-5" id="newsGrid"></div>
-</section>
-
 <!-- CONNECT SECTION -->
 <section id="connect" class="view">
   <h2 class="font-orbitron font-black text-3xl text-white">Connect with us</h2>
@@ -385,22 +309,9 @@ const GAME_GROUPS=[
  {title:'Action',file:'games-action.html',icon:'fa-bolt'},
  {title:'Adventure',file:'games-adventure.html',icon:'fa-compass'},
  {title:'Arcade',file:'games-arcade.html',icon:'fa-gamepad'},
- {title:'Board',file:'games-board.html',icon:'fa-chess-knight'},
  {title:'Brain',file:'games-brain.html',icon:'fa-brain'},
- {title:'Driving',file:'games-driving.html',icon:'fa-car'},
  {title:'Educational',file:'games-educational.html',icon:'fa-graduation-cap'},
- {title:'Clicker',file:'games-clicker.html',icon:'fa-hand-fist'},
- {title:'.io',file:'games-io.html',icon:'fa-circle-notch'},
- {title:'Music',file:'games-music.html',icon:'fa-music'},
- {title:'Platformer',file:'games-platformer.html',icon:'fa-person-running'},
- {title:'Puzzle',file:'games-puzzle.html',icon:'fa-puzzle-piece'},
- {title:'Racing',file:'games-racing.html',icon:'fa-flag-checkered'},
- {title:'Shooting',file:'games-shooting.html',icon:'fa-crosshairs'},
- {title:'Sports',file:'games-sports.html',icon:'fa-futbol'},
- {title:'Strategy',file:'games-strategy.html',icon:'fa-chess-rook'},
- {title:'Survival',file:'games-survival.html',icon:'fa-campground'},
- {title:'Trivia',file:'games-trivia.html',icon:'fa-circle-question'},
- {title:'Word',file:'games-word.html',icon:'fa-spell-check'}
+ {title:'Music',file:'games-music.html',icon:'fa-music'}
  ]}
 ];
 const GAME_ALL=GAME_GROUPS.flatMap(g=>g.items);
@@ -431,13 +342,6 @@ const LIVE = {
   startTime: getNext5PMUAE(),
   watchLink: TIKTOK_LINK
 };
-
-const NEWS=[
- {date:'2026-10-31',tag:'Live Stream',title:'Whole-Day Live Stream Session!',summary:'Join us tomorrow for a full-day live session! Lionforge will go on epic gaming adventures with his friends. Do not miss it!',link:TIKTOK_LINK},
- {date:'2026-10-30',tag:'Announcement',title:'Welcome to the new Forge Minecraft website',summary:'Our new home online. We will share Minecraft news, stream times and block fun here.',link:''},
- {date:'2026-10-30',tag:'Announcement',title:'The Minecraft quiz is here',summary:'Test your Minecraft knowledge with the Lionforge Academy quiz. How many can you get right?',link:''},
- {date:'2026-10-30',tag:'Live update',title:'Find us on TikTok',summary:'Follow @familyforge22 so you get notified when we go live.',link:TIKTOK_LINK}
-];
 
 const MEMBERS=[
  {id:'lionforge',name:'Lionforge',photo:'lionforge.jpg',closeup:'lionforge-closeup.jpg',dob:'2019-05-17',badge:'Big brother',role:'Minecraft pro (Lio)',fav:'Minecraft on PC',bg:'from-amber-500 to-red-800',icon:'fa-bolt',fb:'https://www.facebook.com/Lionel1705/',
@@ -482,7 +386,6 @@ const MENU=[
  ['legend','Minecraft legend','fa-crown','text-brand-gold','Become a legend'],
  ['iq','IQ test','fa-brain','text-brand-purple','Test your brain'],
  ['games','Games','fa-gamepad','text-brand-pink','Play with us'],
- ['news','News','fa-newspaper','text-brand-gold','Minecraft announcements'],
  ['connect','Connect','fa-link','text-emerald-400','All our pages'],
  ['story','Our story','fa-book-open','text-brand-pink','How it all began'],
  ['about','About','fa-circle-info','text-brand-cyan','Who we are']
@@ -654,14 +557,6 @@ function startCountdown(){
  };
  tick();setInterval(tick,1000);
 }
-function renderNews(){
- $('newsGrid').innerHTML=[...NEWS].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,9).map(p=>{
-  const d=new Date(p.date+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-  return `<div class="p-6 rounded-2xl bg-brand-card border border-gray-800 flex flex-col justify-between"><div>
-   <div class="flex justify-between text-xs mb-3"><span class="text-emerald-400">${esc(p.tag)}</span><span class="text-gray-500 font-mono">${d}</span></div>
-   <h3 class="font-orbitron font-bold text-white text-base mb-2">${esc(p.title)}</h3><p class="text-xs text-gray-400 leading-relaxed">${esc(p.summary)}</p></div>
-   ${p.link?`<a href="${p.link}" target="_blank" rel="noopener" class="text-brand-cyan text-xs mt-4 self-end">Read more</a>`:''}</div>`}).join('');
-}
 function renderConnect(){
  const L=[['fa-tiktok','TikTok LIVE','@familyforge22',TIKTOK_LINK,'pink'],['fa-youtube','YouTube','@SiddharthaGamin-f8h',YOUTUBE_LINK,'red'],['fa-facebook-f','Facebook','DKLionelMjn',FACEBOOK_LINK,'blue'],['fa-whatsapp','WhatsApp','Message us','https://wa.me/'+WHATSAPP_NUMBER+'?text=Hello%20Forge%20Family!','green'],['fa-telegram','Telegram','Message us',TELEGRAM_LINK,'sky']];
  $('connectGrid').innerHTML=L.map(([i,t,s,u,c])=>`<a href="${u}" target="_blank" rel="noopener" class="p-5 rounded-2xl bg-brand-card border border-gray-800 hover:border-${c}-500/60 flex items-center gap-4"><span class="w-14 h-14 rounded-xl bg-${c}-500/15 text-${c}-400 flex items-center justify-center text-2xl"><i class="fa-brands ${i}"></i></span><span><span class="block font-orbitron font-bold text-white text-sm">${t}</span><span class="text-xs text-gray-400 font-mono">${s}</span></span></a>`).join('')+
@@ -764,7 +659,6 @@ function route(){
    showGamePicker();
   }
  }
- if(h==='news')renderNews();
  if(h==='story'){
   const v = trackVisit('story');
   toast(`Story page visits: ${v}`);
@@ -792,7 +686,7 @@ window.addEventListener('popstate', (event) => {
 });
 
 document.addEventListener('DOMContentLoaded',()=>{
- renderNav();renderHome();renderMembers();renderNews();renderConnect();startCountdown();
+ renderNav();renderHome();renderMembers();renderConnect();startCountdown();
  $('menuBtn').onclick=()=>$('mobileNav').classList.toggle('hidden');
  window.addEventListener('hashchange',() => {
   route();

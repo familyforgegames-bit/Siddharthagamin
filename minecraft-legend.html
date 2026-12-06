@@ -2946,5 +2946,155 @@ const _pf=window.playFanfare;window.playFanfare=function(){if(dim)lightsOn();ret
 })();
 
 </script>
+  <script id="mc-update-ads-timer-difficulty">
+(function(){
+  var g=function(i){return document.getElementById(i)};
+
+  /* ===== 1. TIMER: every new question starts at a full 30 seconds ===== */
+  var reading=false;
+  var _lq=window.loadNextQuestion;
+  window.loadNextQuestion=function(){
+    reading=true;
+    clearInterval(timerInterval);
+    timerSeconds=30;
+    try{g('timer-text').innerText='30';g('timer-bar').style.strokeDashoffset='0'}catch(e){}
+    return _lq.apply(this,arguments);
+  };
+  var _st=window.startTimer;
+  window.startTimer=function(from){
+    if(from){ if(reading) return; }   /* ignore a late "resume" while a new question is being read */
+    else reading=false;               /* normal start after the options are read */
+    return _st.call(this,from);
+  };
+
+  /* ===== 2. DIFFICULTY GROWS WITH THE PRIZE ===== */
+  var RD={drops:1,dim:1,tier:2,ttype:2,sdim:2,craft:3,stack:3,health:3,food:3,potion:3,ench:3,sfeat:3};
+  function diff(q){
+    var p=String(q.key||'').split('|'),t=p[0];
+    if(t==='f')return RD[p[1]]||3;
+    if(t==='r')return Math.min(5,(RD[p[1]]||3)+1);
+    if(t==='c1')return 1;
+    if(t==='c0')return 2;
+    if(t==='s')return p[1]==='true'?3:4;
+    if(t==='m')return 4;
+    if(t==='a')return 5;
+    if(t==='w'){var b=BANK.find(function(x){return 'w|'+x.q===q.key});return b?([1,2,4][b.t-1]||3):2}
+    return 3;
+  }
+  var GEN=[qFwd,qFwd,qRev,function(){return qCat(true)},function(){return qCat(false)},
+           function(){return qStmt(true)},function(){return qStmt(false)},qCompare,qArith,qBank];
+  window.generateQuestion=function(){
+    var idx=currentQuestionIdx,e=idx+(level-1)*3,target=Math.min(5,1+Math.floor(e/3));
+    var out=null,best=null,bestGap=99;
+    currentQuestionIdx=e;                       /* so the bank picks the right tier */
+    try{
+      for(var t=0;t<80;t++){
+        var q=null;try{q=pick(GEN)()}catch(x){q=null}
+        if(!q||!q.opts||q.opts.length!==4||q.ans<0||q.q===lastQ)continue;
+        if(seen.has(q.key)&&t<70)continue;
+        var d=diff(q),gap=Math.abs(d-target);
+        if(gap===0||(d===target-1&&Math.random()<.35)){out=q;break}
+        if(gap<bestGap||(gap===bestGap&&Math.random()<.5)){best=q;bestGap=gap}
+      }
+      if(!out)out=best||qBank();
+    }finally{currentQuestionIdx=idx}
+    remember(out.key);lastQ=out.q;return out;
+  };
+
+  /* ===== 3. BREAK WITH 21 ROTATING ADS (break-ad-1.mp3 ... break-ad-21.mp3) ===== */
+  var AD_MAX=21,prevBreak=window.offerBreak,tok=0,au=null,mus=null,syn=0,vol=1;
+  var BACK=["And we are back! Let us get ready for the next question. Good luck!","Welcome back, everyone! The clock is ready, and so is our contestant. Let us play!","The break is over! Back to the game, and good luck!"];
+  function bagNext(){
+    var bag=[],last=0;
+    try{bag=JSON.parse(localStorage.getItem('ff_adbag')||'[]');last=+localStorage.getItem('ff_adlast')||0}catch(e){bag=[]}
+    if(!bag.length){
+      for(var i=1;i<=AD_MAX;i++)bag.push(i);
+      for(var j=bag.length-1;j>0;j--){var k=Math.floor(Math.random()*(j+1)),t=bag[j];bag[j]=bag[k];bag[k]=t}
+      if(bag.length>1&&bag[bag.length-1]===last)bag.unshift(bag.pop());
+    }
+    var n=bag.pop();
+    try{localStorage.setItem('ff_adbag',JSON.stringify(bag));localStorage.setItem('ff_adlast',String(n))}catch(e){}
+    return n;
+  }
+  async function findAd(){
+    for(var i=0;i<=AD_MAX;i++){
+      var f=i<AD_MAX?'break-ad-'+bagNext()+'.mp3':'break-ad.mp3';
+      try{var r=await fetch(f,{method:'HEAD',cache:'no-store'});if(r.ok)return f}catch(e){return null}
+    }
+    return null;
+  }
+  function setVol(){if(mus){try{mus.volume=Math.min(1,.5*vol)}catch(e){}}}
+  function synth(t){
+    clearInterval(syn);
+    var N=[262,330,392,523,392,330,294,349,440,349,330,262],i=0;
+    syn=setInterval(function(){
+      if(t!==tok){clearInterval(syn);return}
+      try{var o=audioCtx.createOscillator(),gn=audioCtx.createGain(),n=audioCtx.currentTime;
+        o.type='triangle';o.frequency.value=N[i++%12];
+        gn.gain.setValueAtTime(.05*vol,n);gn.gain.exponentialRampToValueAtTime(.001,n+.3);
+        o.connect(gn);gn.connect(OUT);o.start(n);o.stop(n+.3)}catch(e){}
+    },320);
+  }
+  function startMusic(t){
+    stopMusic();
+    try{
+      var a=new Audio('break-music.mp3');a.loop=true;a.volume=.5*vol;mus=a;
+      var fb=function(){if(mus===a&&t===tok){mus=null;synth(t)}};
+      a.addEventListener('error',fb);
+      var p=a.play();if(p&&p.catch)p.catch(fb);
+    }catch(e){synth(t)}
+  }
+  function stopMusic(){clearInterval(syn);syn=0;if(mus){try{mus.pause()}catch(e){}mus=null}}
+  function stopAdAudio(){var a=au;au=null;if(a){try{a.onended=null;a.pause()}catch(e){}}}
+  function rmSkip(){var b=g('mc-skipchat');if(b&&b.getAttribute('data-brk'))b.parentNode.removeChild(b)}
+  function killBreak(){
+    tok++;stopMusic();stopAdAudio();rmSkip();
+    try{mcAd(false)}catch(e){}
+  }
+  function playUrl(url,t,cb){
+    var a=new Audio(url);au=a;
+    var end=function(){
+      if(au!==a)return;au=null;vol=1;setVol();
+      try{setHostTalking(false)}catch(e){}
+      if(t===tok)cb();
+    };
+    a.addEventListener('playing',function(){if(au!==a)return;vol=.3;setVol();try{setHostTalking(true)}catch(e){}});
+    a.onended=end;a.addEventListener('error',end);
+    var p=a.play();if(p&&p.catch)p.catch(end);
+  }
+  window.offerBreak=function(next){
+    if(localStorage.getItem('mc_nobreak')==='1')return next();
+    killBreak();
+    var my=++tok,over=0,u=(typeof username==='string'&&username)?username:'';
+    findAd().then(function(url){
+      if(my!==tok)return;
+      if(!url){return prevBreak?prevBreak(next):next()}   /* no ad files found: old chat break */
+      var sb=document.createElement('button');
+      sb.id='mc-skipchat';sb.setAttribute('data-brk','1');sb.textContent='SKIP BREAK \u25B6';
+      sb.onclick=function(){if(over)return;over=1;killBreak();next()};
+      document.body.appendChild(sb);
+      var outro=function(){
+        if(over||my!==tok)return;over=1;
+        stopAdAudio();rmSkip();
+        try{mcAd(false)}catch(e){}
+        vol=.5;setVol();
+        speakTextHuman(pick(BACK),null,function(){if(my!==tok)return;stopMusic();next()});
+      };
+      try{mcAd(true)}catch(e){}
+      vol=1;startMusic(my);
+      var intro=pick(["Great job"+(u?", "+u:"")+"! Time for a short break.","That was a milestone"+(u?", "+u:"")+"! Let us take a quick break.","A safety net secured! Time for a short break."]);
+      vol=.3;setVol();
+      speakTextHuman(intro,null,function(){
+        if(my!==tok)return;
+        playUrl(url,my,function(){setTimeout(outro,800)});
+      });
+    });
+  };
+  ['walkAway','toMenu','resetGameState','levelUp','beginGame'].forEach(function(n){
+    var o=window[n];
+    if(typeof o==='function')window[n]=function(){killBreak();return o.apply(this,arguments)};
+  });
+})();
+</script>
 </body>
 </html>

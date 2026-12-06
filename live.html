@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Minecraft Legend - LIVE MODE (9:16)</title>
+<title>Minecraft Legend - LIVE MODE</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;color:#eef1f8;font-family:system-ui,'Segoe UI',Arial,sans-serif;overflow:hidden}
 :root{--pw:310px}
 body.nopanel{--pw:0px}
+body.isfs{--pw:0px}
 
 /* ---------- control panel (NOT part of the stream: crop it out) ---------- */
 #panel{position:fixed;left:0;top:0;bottom:0;width:310px;background:#12141c;border-right:1px solid #2a2f3d;padding:14px;overflow:auto;z-index:5;font-size:14px;line-height:1.4}
@@ -20,6 +21,7 @@ body.nopanel #panel{display:none}
 #panel label{display:block;margin:7px 0}
 #panel label.row{display:flex;gap:8px;align-items:center;cursor:pointer}
 #panel input[type=range]{width:100%}
+#panel select{width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid #2a2f3d;background:#0a0c12;color:#fff;font-size:14px}
 #panel button{width:100%;margin:5px 0;padding:10px;border:0;border-radius:8px;background:#2b3350;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
 #panel button:hover{background:#3a4570}
 #meter{position:relative;height:14px;background:#0a0c12;border:1px solid #2a2f3d;border-radius:7px;overflow:hidden;margin:8px 0}
@@ -35,24 +37,43 @@ body.nopanel #panel{display:none}
 #showp{position:fixed;left:6px;top:6px;z-index:6;display:none;padding:8px 12px;border:0;border-radius:8px;background:#2b3350;color:#fff;font-size:16px;cursor:pointer}
 body.nopanel #showp{display:block}
 
-/* ---------- the 9:16 stage (this is what viewers see) ---------- */
-#stagewrap{position:absolute;left:var(--pw);right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center}
-#stage{height:100vh;height:min(100dvh,calc((100vw - var(--pw)) * 16 / 9));aspect-ratio:9/16;background:#000;position:relative;box-shadow:0 0 0 1px #333}
+/* ---------- the stage (this is what viewers see) ---------- */
+#stagewrap{position:absolute;left:var(--pw);right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#000}
+#stagewrap:fullscreen{background:#000}
+#stage{background:#000;position:relative;box-shadow:0 0 0 1px #333}
+body.fmt-portrait #stage{height:100vh;height:min(100dvh,calc((100vw - var(--pw)) * 16 / 9));aspect-ratio:9/16}
+body.fmt-landscape #stage{width:calc(100vw - var(--pw));width:min(calc(100vw - var(--pw)),calc(100dvh * 16 / 9));aspect-ratio:16/9}
+body.fmt-fit #stage{width:100%;height:100%}
 #gf{position:absolute;inset:0;width:100%;height:100%;border:0;background:#050a15;display:block}
 #err{position:absolute;left:0;right:0;top:0;padding:10px;background:#7a1c1c;color:#fff;font-size:13px;z-index:3;display:none}
 </style>
 </head>
-<body>
+<body class="fmt-portrait">
 
 <button id="showp" title="Show control panel">&#9776;</button>
 
 <div id="panel">
   <h1>&#128308; LIVE MODE</h1>
-  <p class="muted">The <b>black 9:16 box</b> on the right is what viewers should see. Crop your LIVE Studio source to that box. Nothing in this panel is shown to viewers.</p>
+  <p class="muted">The <b>black box</b> on the right is what viewers should see. Crop your LIVE Studio source to that box. Nothing in this panel is shown to viewers.</p>
   <div id="size"></div>
 
-  <label class="row"><input type="checkbox" id="optLayout" checked> Live layout (big text, portrait)</label>
-  <label class="row"><input type="checkbox" id="optLadder"> Show money ladder</label>
+  <label>Screen format
+    <select id="optFormat">
+      <option value="portrait">Portrait 9:16 (phone viewers)</option>
+      <option value="landscape">Landscape 16:9 (laptop viewers)</option>
+      <option value="fit">Fit my window (auto)</option>
+    </select>
+  </label>
+  <label>Money list
+    <select id="optLadder">
+      <option value="grid">Below the stage (compact)</option>
+      <option value="bar">Thin progress bar</option>
+      <option value="side">Side panel (old)</option>
+      <option value="off">Hidden</option>
+    </select>
+  </label>
+  <button id="fs">&#9974; FULL SCREEN ON / OFF</button>
+  <p class="muted">A live stream is one video, so it cannot change for each viewer. Choose Landscape if most viewers are on laptops, Portrait if most are on phones, and use the same orientation in LIVE Studio.</p>
 
   <hr>
   <h2>&#127908; My own voice for the guest</h2>
@@ -73,7 +94,9 @@ body.nopanel #showp{display:block}
   <p class="muted">Tip: use headphones, so the game sound is not picked up by your mic.</p>
 
   <hr>
-  <button id="skip">&#9197; SKIP INTRO / CHAT</button>
+  <button id="skip">&#9197; SKIP INTRO / BREAK / CHAT</button>
+  <button id="testbreak">&#9749; TEST BREAK (music + ad)</button>
+  <p class="muted">To test the break: click once inside the game box first, then press TEST BREAK.</p>
   <button id="reload">&#10227; RELOAD GAME</button>
   <button id="hide">HIDE PANEL</button>
   <p class="muted">Keep this window open on screen (not minimised) while you stream. Your normal game page and website are not changed by this page.</p>
@@ -86,54 +109,87 @@ body.nopanel #showp{display:block}
   </div>
 </div>
 
-<!-- ========== CSS injected into the game (only while Live layout is ON) ========== -->
+<!-- ========== CSS injected into the game ========== -->
 <script type="text/plain" id="inj-css">
+/* ---- top HUD (portrait layout only) ---- */
 #mc-hud{display:none}
-html.mclive #mc-hud{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;margin:0 0 6px;padding:6px 10px;background:rgba(5,12,28,.96);border:2px solid #ffb703;border-radius:12px;position:relative;z-index:12}
-#mc-hud .hl,#mc-hud .hr{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 0}
+html.mclive #mc-hud{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;align-self:stretch;width:100%;margin:0 0 6px;padding:6px 10px;background:rgba(5,12,28,.96);border:2px solid #ffb703;border-radius:12px;position:relative;z-index:12}
+#mc-hud .hl,#mc-hud .hr{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 0;overflow:hidden}
 #mc-hud .hr{align-items:flex-end;text-align:right}
-#mc-hud b{font-family:'Press Start 2P',monospace;font-size:clamp(11px,2.9vw,17px);color:#ffb703;white-space:nowrap}
+#mc-hud b{font-family:'Press Start 2P',monospace;font-size:clamp(10px,2.3vw,16px);color:#ffb703;white-space:nowrap}
 #mc-hud span{font:700 clamp(11px,2.7vw,15px) 'Rajdhani',sans-serif;color:#9ad7ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #mc-hud .ht{flex:none;width:clamp(54px,13vw,78px);height:clamp(54px,13vw,78px);border-radius:50%;border:4px solid #7cfc9a;display:flex;align-items:center;justify-content:center;font:clamp(22px,6vw,34px) 'Press Start 2P',monospace;color:#7cfc9a;background:#08121f}
 #mc-hud .ht.warn{border-color:#ffb703;color:#ffb703}
 #mc-hud .ht.dng{border-color:#ff4d4d;color:#ff4d4d;animation:mcHudP .5s infinite alternate}
 @keyframes mcHudP{to{transform:scale(1.1)}}
 
+/* ---- portrait layout ---- */
 html.mclive header{padding:6px 10px!important;justify-content:center!important}
 html.mclive .user-pill{display:none!important}
 html.mclive .brand{font-size:12px!important;align-items:center}
 html.mclive .brand-sub{font-size:9px!important;letter-spacing:.08em!important}
 html.mclive #mc-news{display:none!important}
 html.mclive #mc-skip,html.mclive #mc-skipchat{display:none!important}
-html.mclive:not(.mclive-ladder) #view-game .ladder-panel{display:none!important}
 html.mclive .stage-center-layout{justify-content:flex-end!important;gap:0!important}
-html.mclive.mclive-ladder #view-game .ladder-panel{width:22vw!important;max-width:none!important;align-self:stretch!important;opacity:.92}
-
 html.mclive #view-game{padding:4px 6px!important}
 html.mclive #view-game .studio-stage-container{flex:1 1 0!important;min-height:0!important;padding:6px!important;border-radius:12px!important}
 html.mclive .stage-top-bar{flex-wrap:wrap;gap:4px}
 html.mclive .lifelines-bar{gap:4px}
 html.mclive .ll-btn{padding:6px 9px!important;font-size:9px!important;gap:4px!important}
 html.mclive .ll-icon{font-size:14px!important}
-
 html.mclive #view-game .center-board-area{margin:6px 0 0!important;flex:none!important}
 html.mclive #view-game .tv-screen-display{padding:8px!important;gap:8px!important;border-radius:14px!important}
 html.mclive #view-game .question-box{font-size:clamp(20px,5.2vw,32px)!important;min-height:0!important;padding:12px 14px!important;line-height:1.2!important;border-radius:12px!important}
 html.mclive #view-game .options-grid{grid-template-columns:1fr!important;gap:8px!important}
 html.mclive #view-game .opt-btn{font-size:clamp(18px,4.6vw,28px)!important;min-height:0!important;padding:10px 14px!important;border-radius:12px!important}
-
 html.mclive #mc-cap{font-size:clamp(15px,4vw,24px)!important;max-width:94%!important;bottom:3%!important;padding:8px 12px!important}
 html.mclive #mc-fa{width:94%;justify-content:center;flex-wrap:wrap;gap:8px!important;bottom:3%!important}
 html.mclive #mc-fa button{font-size:11px!important;padding:10px 12px!important}
 html.mclive .ov-card{font-size:20px!important;padding:18px!important}
 html.mclive .ov-card h2{font-size:15px!important}
+
+/* ---- MONEY LIST modes (work in portrait and landscape) ---- */
+html.mcl-off #view-game .ladder-panel,html.mcl-bar #view-game .ladder-panel{display:none!important}
+/* below the stage: compact grid */
+html.mcl-grid #view-game .ladder-panel{display:grid!important;grid-template-columns:repeat(5,1fr);gap:3px!important;container-type:normal!important;height:auto!important;min-height:0!important;width:100%!important;max-width:none!important;align-self:stretch!important;flex:none!important;padding:4px!important;margin:6px 0 0!important;position:relative!important;opacity:1!important;border-width:2px!important}
+html.mcl-grid #view-game .ladder-panel .ladder-step{flex:none!important;display:flex!important;justify-content:space-between;align-items:center;gap:4px;min-height:0!important;padding:2px 5px!important;border-radius:4px!important;font-size:clamp(10px,2.3vw,14px)!important;line-height:1.1!important}
+html.mcl-grid #view-game .ladder-panel .ladder-step>span:nth-child(3){display:none!important}
+html:not(.mclive).mcl-grid #view-game .ladder-panel{grid-template-columns:repeat(15,1fr)}
+html:not(.mclive).mcl-grid #view-game .ladder-panel .ladder-step{font-size:clamp(9px,.95vw,13px)!important;justify-content:center}
+html:not(.mclive).mcl-grid #view-game .ladder-panel .ladder-step>span:nth-child(1){display:none!important}
+/* side panel (old) */
+html.mclive.mcl-side #view-game .ladder-panel{width:22vw!important;max-width:none!important;align-self:stretch!important;opacity:.92}
+
+/* ---- thin progress bar ---- */
+#mc-lad{display:none}
+html.mcl-bar #mc-lad{display:block;flex:none;align-self:stretch;width:100%;margin:0 0 6px;padding:5px 8px;background:rgba(5,12,28,.96);border:2px solid #2a3b66;border-radius:10px}
+#mc-lad .cells{display:flex;gap:3px}
+#mc-lad .c{flex:1;height:14px;border-radius:3px;background:#1b2745}
+#mc-lad .c.safe{background:#6b5410}
+#mc-lad .c.done{background:#2e9e57}
+#mc-lad .c.now{background:#ffb703;box-shadow:0 0 8px #ffb703}
+#mc-lad .t{display:flex;justify-content:space-between;margin-top:3px;font:700 clamp(11px,2.6vw,14px) 'Rajdhani',sans-serif;color:#9ad7ff}
+#mc-lad .t b{font:inherit;color:#ffb703}
+
+/* ---- break bar ---- */
+#mc-breakbar{display:none}
+#mc-breakbar.on{display:flex;flex-direction:column;align-items:center;gap:6px;position:absolute;left:5%;right:5%;top:50%;transform:translateY(-50%);z-index:45;padding:12px 14px;text-align:center;background:rgba(5,12,28,.92);border:3px solid #ffb703;border-radius:14px;box-shadow:0 0 24px rgba(255,183,3,.45);pointer-events:none}
+#mc-breakbar b{font:clamp(14px,4.4vw,26px) 'Press Start 2P',monospace;color:#ffb703}
+#mc-breakbar span{font:700 clamp(14px,3.6vw,22px) 'Rajdhani',sans-serif;color:#fff}
+#mc-breakbar small{font:600 clamp(12px,3vw,17px) 'Rajdhani',sans-serif;color:#9ad7ff}
 </script>
 
-<!-- ========== JS injected into the game (HUD + "my own voice" guest) ========== -->
+<!-- ========== JS injected into the game (HUD + money list + "my own voice" guest + breaks) ========== -->
 <script type="text/plain" id="inj-js">
 (function(){
   if(window.__mcLive)return;
-  var L=window.__mcLive={voice:false,thr:.12,autoNext:true,wait:1500,level:function(){return 0},cue:function(){},clear:function(){},cur:null};
+  var L=window.__mcLive={voice:false,thr:.12,autoNext:true,wait:1500,level:function(){return 0},cue:function(){},clear:function(){},cur:null,place:function(){}};
+
+  /* the game must NOT go fullscreen by itself inside the live page (Esc would drop you back) */
+  try{
+    var noFS=function(){return Promise.resolve()};
+    Element.prototype.requestFullscreen=noFS;
+  }catch(e){}
 
   /* ---- big HUD for viewers: question number, timer, prize, safety net ---- */
   try{
@@ -144,9 +200,55 @@ html.mclive .ov-card h2{font-size:15px!important}
       vg.insertBefore(h,st);
     }
   }catch(e){}
+
+  /* ---- thin prize progress bar under the HUD ---- */
+  var safeIdx=null;
+  try{
+    var vg2=document.getElementById('view-game'),hud2=document.getElementById('mc-hud');
+    if(vg2&&hud2&&!document.getElementById('mc-lad')){
+      var ld=document.createElement('div');ld.id='mc-lad';
+      var cs='';for(var ci=0;ci<15;ci++)cs+='<i class="c"></i>';
+      ld.innerHTML='<div class="cells">'+cs+'</div><div class="t"><span id="lad-l"></span><span id="lad-r"></span></div>';
+      vg2.insertBefore(ld,hud2.nextSibling);
+    }
+  }catch(e){}
+  function ladder(q){
+    try{
+      if(!safeIdx){
+        var S={};
+        for(var a=0;a<15;a++){var g=guaranteedWinnings(a);if(g>0)S[g]=1}
+        safeIdx=[];
+        for(var b=0;b<15;b++){if(S[prize(b)])safeIdx.push(b)}
+      }
+      var cells=document.querySelectorAll('#mc-lad .c');
+      for(var i=0;i<cells.length;i++){
+        var c=cells[i],isSafe=safeIdx.indexOf(i)>=0;
+        c.className='c'+(i<q?' done':i===q?' now':isSafe?' safe':'');
+      }
+      var nx=null;
+      for(var k=0;k<safeIdx.length;k++){if(safeIdx[k]>=q){nx=safeIdx[k];break}}
+      document.getElementById('lad-l').innerHTML=nx===null?'':'NEXT SAFE <b>'+fmt(prize(nx))+'</b>';
+      document.getElementById('lad-r').innerHTML='TOP <b>'+fmt(prize(14))+'</b>';
+    }catch(e){}
+  }
+
+  /* ---- where the full money list lives: below the stage (grid/bar/off) or on the side ---- */
+  var lpHome=null;
+  try{var lp0=document.getElementById('ladder-panel');lpHome=lp0&&lp0.parentNode}catch(e){}
+  L.place=function(m){
+    try{
+      var lp=document.getElementById('ladder-panel'),v=document.getElementById('view-game');
+      if(!lp||!v)return;
+      var cb=v.querySelector('.center-board-area');
+      if(m==='side'){if(lpHome&&lp.parentNode!==lpHome)lpHome.appendChild(lp)}
+      else if(cb&&lp.parentNode!==v){v.insertBefore(lp,cb)}
+    }catch(e){}
+  };
+
   function upd(){
     try{
       var q=currentQuestionIdx|0;
+      ladder(q);
       document.getElementById('hud-q').textContent='Q '+(q+1)+'/15';
       document.getElementById('hud-n').textContent=(username||'')+' \u00b7 LVL '+level;
       document.getElementById('hud-p').textContent=fmt(prize(q));
@@ -187,6 +289,163 @@ html.mclive .ov-card h2{font-size:15px!important}
       try{L.cue(String(text),finish)}catch(e){}
     };
   }
+
+  /* ---- BREAK: music + host ad (promotes the channel, thanks the viewers) ----
+     Optional files in the same folder as the game:
+       break-music.mp3  = your own break music (loops)
+       break-ad-1.mp3 ... break-ad-21.mp3 = your own recorded voice ads
+     If a file is missing, the built-in music / host voice is used.            */
+  var AD=[
+    "If you are enjoying the show, please tap follow on TikTok at Family Forge twenty two, and subscribe to Siddharthagamin on YouTube. It is free, and it helps our family a lot!",
+    "A big thank you to everyone watching tonight, and to everybody sending gifts and love. You make this family show possible!",
+    "Share the stream with a friend, and tell us in the comments: which Minecraft mob is your favourite?",
+    "We go live every day at five P M, U A E time. Come back tomorrow, and bring your friends!",
+    "Thank you for being part of the Family Forge clan. Every follow, like and share means the world to us."
+  ];
+  var BACK=["And we are back! Let us get ready for the next question. Good luck!","Welcome back, everyone! The clock is ready, and so is our contestant. Let us play!","The break is over! Back to the game, and good luck!"];
+  var brk={tok:0,vol:1,mus:null,syn:0,ad:null};
+  var rnd=function(a){return a[Math.floor(Math.random()*a.length)]};
+  function setVol(){if(brk.mus){try{brk.mus.volume=Math.min(1,.5*brk.vol)}catch(e){}}}
+  function bar(on){
+    try{
+      var st=document.getElementById('studio-stage-container'),b=document.getElementById('mc-breakbar');
+      if(!b&&st){
+        b=document.createElement('div');b.id='mc-breakbar';
+        b.innerHTML='<b>\u2615 SHORT BREAK</b><span>Follow @familyforge22 on TikTok</span><span>Subscribe to Siddharthagamin on YouTube</span><small>Thank you for watching! We are back in a moment.</small>';
+        st.appendChild(b);
+      }
+      if(b)b.classList.toggle('on',!!on);
+    }catch(e){}
+  }
+  function rmSkip(){var b=document.getElementById('mc-skipchat');if(b&&b.getAttribute('data-brk'))b.parentNode.removeChild(b)}
+  function stopMusic(){
+    clearInterval(brk.syn);brk.syn=0;
+    var a=brk.mus;brk.mus=null;
+    if(a){try{var v=a.volume,f=setInterval(function(){v-=.1;if(v<=.02){clearInterval(f);try{a.pause()}catch(e){}}else a.volume=v},60)}catch(e){}}
+  }
+  function synth(tok){
+    var N=[523,659,784,659,587,698,880,698,523,659,784,1047,988,784,659,523],Bs=[131,175,196,131],i=0;
+    clearInterval(brk.syn);
+    brk.syn=setInterval(function(){
+      if(tok!==brk.tok){clearInterval(brk.syn);return}
+      try{
+        if(audioCtx.state==='suspended')audioCtx.resume();
+        var t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+        o.type='triangle';o.frequency.value=N[i%N.length];
+        g.gain.setValueAtTime(.15*brk.vol,t);g.gain.exponentialRampToValueAtTime(.001,t+.55);
+        o.connect(g);g.connect(OUT);o.start(t);o.stop(t+.6);
+        if(i%4===0){
+          var o2=audioCtx.createOscillator(),g2=audioCtx.createGain();
+          o2.type='sine';o2.frequency.value=Bs[(i/4)%4|0];
+          g2.gain.setValueAtTime(.2*brk.vol,t);g2.gain.exponentialRampToValueAtTime(.001,t+1.3);
+          o2.connect(g2);g2.connect(OUT);o2.start(t);o2.stop(t+1.35);
+        }
+      }catch(e){}
+      i++;
+    },360);
+  }
+  function startMusic(tok){
+    stopMusic();
+    try{
+      var a=new Audio('break-music.mp3');a.loop=true;a.volume=.5*brk.vol;brk.mus=a;
+      var fb=function(){if(brk.mus===a&&tok===brk.tok){brk.mus=null;synth(tok)}};
+      a.addEventListener('error',fb);
+      var p=a.play();if(p&&p.catch)p.catch(fb);
+    }catch(e){synth(tok)}
+  }
+  function stopAdAudio(){var a=brk.ad;brk.ad=null;if(a){try{a.onended=null;a.pause()}catch(e){}}}
+  /* Ads: break-ad-1.mp3 ... break-ad-21.mp3. A different one plays at every break, and none
+     repeats until all of them have been used (the order is remembered between games).
+     Missing numbers are skipped. If none exist, break-ad.mp3 is tried, then the host voice. */
+  var AD_MAX=21;
+  function bagNext(){
+    var bag=[],last=0;
+    try{bag=JSON.parse(localStorage.getItem('ff_adbag')||'[]');last=+localStorage.getItem('ff_adlast')||0}catch(e){bag=[]}
+    if(!bag.length){
+      for(var i=1;i<=AD_MAX;i++)bag.push(i);
+      for(var j=bag.length-1;j>0;j--){var k=Math.floor(Math.random()*(j+1)),t=bag[j];bag[j]=bag[k];bag[k]=t}
+      if(bag.length>1&&bag[bag.length-1]===last){bag.unshift(bag.pop())}
+    }
+    var n=bag.pop();
+    try{localStorage.setItem('ff_adbag',JSON.stringify(bag));localStorage.setItem('ff_adlast',String(n))}catch(e){}
+    return n;
+  }
+  function playFile(file,tok,cb){
+    var a;
+    try{a=new Audio(file)}catch(e){return cb('missing')}
+    brk.ad=a;var started=0,fell=0;
+    var fb=function(r){if(fell||started||brk.ad!==a)return;fell=1;brk.ad=null;cb(r||'missing')};
+    var ended=function(){if(brk.ad!==a)return;brk.ad=null;brk.vol=1;setVol();try{setHostTalking(false)}catch(e){}if(tok===brk.tok)cb('ok')};
+    a.addEventListener('error',function(){if(started)ended();else fb('missing')});
+    a.addEventListener('playing',function(){if(brk.ad!==a)return;started=1;brk.vol=.3;setVol();try{setHostTalking(true)}catch(e){}});
+    a.onended=ended;
+    var p=a.play();
+    if(p&&p.catch)p.catch(function(e){fb(e&&e.name==='NotAllowedError'?'blocked':'missing')});
+  }
+  function playAd(tok,done){
+    var tries=0;
+    (function go(){
+      if(tok!==brk.tok)return;
+      var file;
+      if(tries<AD_MAX){tries++;file='break-ad-'+bagNext()+'.mp3'}
+      else if(tries===AD_MAX){tries++;file='break-ad.mp3'}
+      else return done(false);
+      playFile(file,tok,function(r){
+        if(tok!==brk.tok)return;
+        if(r==='ok')done(true);else if(r==='blocked')done(false);else go();
+      });
+    })();
+  }
+  function sayLines(tok,L,done){
+    var i=0;
+    (function nx(){
+      if(tok!==brk.tok)return;
+      if(i>=L.length)return done();
+      brk.vol=.3;setVol();
+      speakTextHuman(L[i++],null,function(){if(tok!==brk.tok)return;brk.vol=1;setVol();setTimeout(nx,500)});
+    })();
+  }
+  function killBreak(){
+    brk.tok++;stopMusic();stopAdAudio();bar(false);rmSkip();
+    try{mcAd(false)}catch(e){}
+    try{stopSpeech()}catch(e){}
+  }
+  window.offerBreak=function(next){
+    if(localStorage.getItem('mc_nobreak')==='1')return next();
+    killBreak();
+    var tok=++brk.tok,over=0,u=(typeof username==='string'&&username)?username:'';
+    var sb=document.createElement('button');
+    sb.id='mc-skipchat';sb.setAttribute('data-brk','1');sb.textContent='SKIP BREAK \u25B6';
+    sb.onclick=function(){if(over)return;over=1;killBreak();next()};
+    document.body.appendChild(sb);
+    var outro=function(){
+      if(over||tok!==brk.tok)return;over=1;
+      stopAdAudio();rmSkip();bar(false);
+      try{mcAd(false)}catch(e){}
+      brk.vol=.5;setVol();
+      speakTextHuman(rnd(BACK),null,function(){if(tok!==brk.tok)return;stopMusic();next()});
+    };
+    bar(true);
+    try{mcAd(true)}catch(e){}
+    brk.vol=1;startMusic(tok);
+    /* line 1 (follow + subscribe) every break, plus two rotating thank-you / share lines */
+    var p=parseInt(localStorage.getItem('ff_adp')||'0',10)||0,pool=AD.slice(1),lines=[AD[0],pool[p%pool.length],pool[(p+1)%pool.length]];
+    try{localStorage.setItem('ff_adp',String((p+2)%pool.length))}catch(e){}
+    var intro=rnd(["Great job"+(u?", "+u:"")+"! Time for a short break.","That was a milestone"+(u?", "+u:"")+"! Let us take a quick break.","A safety net secured! Time for a short break."]);
+    brk.vol=.3;setVol();
+    speakTextHuman(intro,null,function(){
+      if(tok!==brk.tok)return;
+      playAd(tok,function(ok){
+        if(tok!==brk.tok)return;
+        if(ok){setTimeout(outro,800)}else{sayLines(tok,lines,function(){setTimeout(outro,600)})}
+      });
+    });
+  };
+  ['walkAway','toMenu','resetGameState','levelUp','beginGame'].forEach(function(n){
+    var o=window[n];
+    if(typeof o==='function')window[n]=function(){killBreak();return o.apply(this,arguments)};
+  });
+  window.__mcBreakTest=function(){window.offerBreak(function(){})};
 })();
 </script>
 
@@ -194,9 +453,16 @@ html.mclive .ov-card h2{font-size:15px!important}
 (function(){
   var $=function(id){return document.getElementById(id)};
   var fr=$('gf'),SRC='minecraft-legend.html';
-  var opts={layout:true,ladder:false,auto:true,wait:1.5,thr:.12};
+  var opts={format:'portrait',lmode:'grid',auto:true,wait:1.5,thr:.12};
   try{Object.assign(opts,JSON.parse(localStorage.getItem('mclive_opts')||'{}'))}catch(e){}
+  if(['portrait','landscape','fit'].indexOf(opts.format)<0)opts.format='portrait';
+  if(['grid','bar','side','off'].indexOf(opts.lmode)<0)opts.lmode='grid';
   function save(){try{localStorage.setItem('mclive_opts',JSON.stringify(opts))}catch(e){}}
+  function setFmt(){
+    document.body.classList.remove('fmt-portrait','fmt-landscape','fmt-fit');
+    document.body.classList.add('fmt-'+opts.format);
+  }
+  setFmt();
 
   /* ----- microphone ----- */
   var micOn=false,ac=null,an=null,buf=null,stream=null,micLevel=0,micTimer=0;
@@ -231,17 +497,26 @@ html.mclive .ov-card h2{font-size:15px!important}
   }
 
   /* ----- talk to the game inside the frame ----- */
-  var curFin=null;
+  var curFin=null,lastLay=null;
   function W(){try{return fr.contentWindow}catch(e){return null}}
   function showErr(m){var e=$('err');e.textContent=m;e.style.display=m?'block':'none'}
+  function layoutOn(){
+    if(opts.format==='portrait')return true;
+    if(opts.format==='landscape')return false;
+    var r=$('stage').getBoundingClientRect();return r.height>r.width;
+  }
   function applyOpts(){
     var w=W();if(!w)return;
     try{
-      var h=w.document.documentElement;
-      h.classList.toggle('mclive',!!opts.layout);
-      h.classList.toggle('mclive-ladder',!!opts.ladder);
+      var h=w.document.documentElement,lay=layoutOn();
+      lastLay=lay;
+      h.classList.toggle('mclive',lay);
+      ['grid','bar','side','off'].forEach(function(m){h.classList.toggle('mcl-'+m,opts.lmode===m)});
       var L=w.__mcLive;
-      if(L){L.voice=micOn&&$('optVoice').checked;L.thr=opts.thr;L.autoNext=!!opts.auto;L.wait=opts.wait*1000;L.level=function(){return micLevel}}
+      if(L){
+        L.voice=micOn&&$('optVoice').checked;L.thr=opts.thr;L.autoNext=!!opts.auto;L.wait=opts.wait*1000;L.level=function(){return micLevel};
+        if(L.place)L.place(opts.lmode);
+      }
       setTimeout(function(){try{w.dispatchEvent(new w.Event('resize'))}catch(e){}},60);
     }catch(e){}
   }
@@ -271,14 +546,14 @@ html.mclive .ov-card h2{font-size:15px!important}
   function loadGame(){fr.src=SRC+'?v='+Date.now()}
 
   /* ----- panel controls ----- */
-  $('optLayout').checked=!!opts.layout;
-  $('optLadder').checked=!!opts.ladder;
+  $('optFormat').value=opts.format;
+  $('optLadder').value=opts.lmode;
   $('optAuto').checked=!!opts.auto;
   $('wait').value=opts.wait;$('waitV').textContent=Number(opts.wait).toFixed(1);
   $('thr').value=opts.thr;$('meterThr').style.left=(opts.thr*100)+'%';
 
-  $('optLayout').onchange=function(){opts.layout=this.checked;save();applyOpts()};
-  $('optLadder').onchange=function(){opts.ladder=this.checked;save();applyOpts()};
+  $('optFormat').onchange=function(){opts.format=this.value;save();setFmt();setTimeout(function(){sz();applyOpts()},80)};
+  $('optLadder').onchange=function(){opts.lmode=this.value;save();applyOpts()};
   $('optAuto').onchange=function(){opts.auto=this.checked;save();applyOpts()};
   $('wait').oninput=function(){opts.wait=parseFloat(this.value);$('waitV').textContent=opts.wait.toFixed(1);save();applyOpts()};
   $('thr').oninput=function(){opts.thr=parseFloat(this.value);$('meterThr').style.left=(opts.thr*100)+'%';save();applyOpts()};
@@ -288,12 +563,29 @@ html.mclive .ov-card h2{font-size:15px!important}
     var w=W();if(!w)return;
     try{var d=w.document,b=d.getElementById('mc-skip')||d.getElementById('mc-skipchat');if(b)b.click()}catch(e){}
   };
+  $('testbreak').onclick=function(){var w=W();try{if(w&&w.__mcBreakTest)w.__mcBreakTest()}catch(e){}};
   $('reload').onclick=loadGame;
-  $('hide').onclick=function(){document.body.classList.add('nopanel')};
-  $('showp').onclick=function(){document.body.classList.remove('nopanel')};
+  $('hide').onclick=function(){document.body.classList.add('nopanel');setTimeout(sz,80)};
+  $('showp').onclick=function(){document.body.classList.remove('nopanel');setTimeout(sz,80)};
 
-  /* show the exact size of the stage, handy for cropping */
-  function sz(){var r=$('stage').getBoundingClientRect();$('size').textContent='Stage size: '+Math.round(r.width)+' \u00d7 '+Math.round(r.height)+' px'}
+  /* full screen for the whole stage (Esc just leaves full screen, nothing else changes) */
+  $('fs').onclick=function(){
+    try{
+      if(document.fullscreenElement)document.exitFullscreen();
+      else if($('stagewrap').requestFullscreen){var p=$('stagewrap').requestFullscreen();if(p&&p.catch)p.catch(function(){})}
+    }catch(e){}
+  };
+  document.addEventListener('fullscreenchange',function(){
+    document.body.classList.toggle('isfs',!!document.fullscreenElement);
+    setTimeout(function(){sz();applyOpts()},150);
+  });
+
+  /* show the exact size of the stage, handy for cropping; in "fit" mode re-pick the layout */
+  function sz(){
+    var r=$('stage').getBoundingClientRect();
+    $('size').textContent='Stage size: '+Math.round(r.width)+' \u00d7 '+Math.round(r.height)+' px';
+    if(opts.format==='fit'&&layoutOn()!==lastLay)applyOpts();
+  }
   try{new ResizeObserver(sz).observe($('stage'))}catch(e){}
   addEventListener('resize',sz);sz();
 

@@ -2683,7 +2683,7 @@ window.mcIntroLines=function(kind,s){const P=prof(),u=username;
  if(kind==='continue')return[{t:`Welcome back ${u}! You are on Level ${s.level}, question ${s.idx+1}. Let's pick up right where we left off!`,c:1},{g:1,t:`Hi everyone, ${u} here. It is great to be back, and I will do my best!`},{t:`Let's play!`,c:1}];
  return[
   {t:`Ladies and gentlemen, welcome to Who Wants to Be a Minecraft Legend!`,c:1},
-  {t:gameMode==='pvp'?`Tonight it's ${u} versus ${opponentName}!`:`Tonight's brave contestant is ${u}! Give them a block shaking round of applause!`,c:1},
+  {t:gameMode==='pvp'?`Tonight it's ${u} versus ${opponentName}!`:`Tonight's brave contestant is ${u}! Give a block shaking round of applause!`,c:1},
   {t:`Welcome to the show, ${u}! Please, tell everybody a little about yourself.`,cam:'b'},
   {g:1,t:`Hi everyone, ${u} here. I am a ${P.age} year old ${P.who}${P.cn?' from '+P.cn:''}. Tonight I am playing as the ${P.mob}, and my favourite hobby is ${P.hobby}. I am glad to be here today, and I will do my best!`},
   {t:pick([`${cap(P.hobby)}? That is fantastic! A ${P.mob} with great taste. Thank you, ${u}!`,`Wonderful, ${u}! ${cap(P.hobby)} is a great hobby, and a ${P.mob} is a bold choice tonight. Welcome!`,`Love it! ${cap(P.hobby)}, and a ${P.mob} on my show. This is going to be fun, ${u}!`])},

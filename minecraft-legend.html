@@ -2061,8 +2061,19 @@ const _l3=window.loadNextQuestion;window.loadNextQuestion=function(){host.idle()
 const _l4=window.llOk;window.llOk=id=>{const r=_l4(id);if(r)guest.react('think');return r};
 const _sa=window.selectAnswer;window.selectAnswer=function(i){const el=30-timerSeconds;guest.idle();guest.set(el<10?'confident':el<20?'think':'worry');_sa(i)};
 const _rv=window.reveal;window.reveal=function(sel){if(sel!==currentQ.ans)return _rv(sel);
- const b=document.querySelectorAll('.opt-btn')[sel];b.classList.remove('locked');b.classList.add('correct');playApplause();guest.react('relief');
- speakAs('guest',pick(['Phew! Yes! Thank goodness!','Yes! I knew it! Oh, what a relief!','Whoa, that was close! Phew!']),()=>{host.react('clap',2600);_rv(sel)})};
+ const b=document.querySelectorAll('.opt-btn')[sel];b.classList.remove('locked');b.classList.add('correct');playApplause();
+ const el=30-timerSeconds;   // seconds the guest used to answer
+ let lines;
+ if(el<10){
+  // fast answer = confident reaction, no "phew"
+  guest.react('clap');guest.set('confident');
+  lines=['Yes! I knew it! Easy one!','Of course! I was sure about that one!','Correct! I told you, I know my Minecraft!','Boom! Right on target! That was an easy one for me!','Yes! Piece of cake! Next one, please!','I was one hundred percent sure! Bring on the next question!'];
+ }else{
+  // slow answer = relief, as before
+  guest.react('relief');
+  lines=['Phew! Yes! Thank goodness!','Yes! I knew it! Oh, what a relief!','Whoa, that was close! Phew!'];
+ }
+ speakAs('guest',pick(lines),()=>{host.react('clap',2600);_rv(sel)})};
 const _lc=window.levelComplete;window.levelComplete=function(){guest.react('cheer');host.react('clap');_lc()};
 const _wa3=window.walkAway;window.walkAway=function(){const had=currentQuestionIdx>0;_wa3();if(had){guest.react('relief',6000);host.react('clap',4000)}};
 window.handleDefeat=function(){qLocked=true;clearInterval(timerInterval);questionToken++;stopSpeech();S().idx=0;sv();playBuzzer();gid('red-alert').classList.add('active');

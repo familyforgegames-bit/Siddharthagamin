@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft Legend - LIVE MODE (9:16)</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#eef1f8;font-family:system-ui,'Segoe UI',Arial,sans-serif;overflow:hidden}
+:root{--pw:310px}
+body.nopanel{--pw:0px}
+
+/* ---------- control panel (NOT part of the stream: crop it out) ---------- */
+#panel{position:fixed;left:0;top:0;bottom:0;width:310px;background:#12141c;border-right:1px solid #2a2f3d;padding:14px;overflow:auto;z-index:5;font-size:14px;line-height:1.4}
+body.nopanel #panel{display:none}
+#panel h1{margin:0 0 4px;font-size:18px}
+#panel h2{margin:16px 0 6px;font-size:15px;color:#ffd56a}
+#panel .muted{color:#8f98ad;font-size:12.5px}
+#panel hr{border:0;border-top:1px solid #2a2f3d;margin:14px 0}
+#panel label{display:block;margin:7px 0}
+#panel label.row{display:flex;gap:8px;align-items:center;cursor:pointer}
+#panel input[type=range]{width:100%}
+#panel button{width:100%;margin:5px 0;padding:10px;border:0;border-radius:8px;background:#2b3350;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+#panel button:hover{background:#3a4570}
+#meter{position:relative;height:14px;background:#0a0c12;border:1px solid #2a2f3d;border-radius:7px;overflow:hidden;margin:8px 0}
+#meterBar{display:block;height:100%;width:0;background:#4a90e2}
+#meterThr{position:absolute;top:0;bottom:0;width:2px;background:#4ade80;left:12%}
+#prompt{margin-top:12px;padding:10px;border:2px solid #2a2f3d;border-radius:10px;background:#0c0f17}
+#prompt.on{border-color:#4ade80;background:#0e1d14}
+#prompt .ptitle{font-size:11px;letter-spacing:.12em;color:#8f98ad;margin-bottom:6px}
+#ptext{font-size:19px;line-height:1.35;min-height:52px}
+#prompt #done{background:#1f7a3f;margin-top:10px}
+#prompt #done:hover{background:#27a052}
+#size{font-size:12px;color:#8f98ad;margin-top:8px}
+#showp{position:fixed;left:6px;top:6px;z-index:6;display:none;padding:8px 12px;border:0;border-radius:8px;background:#2b3350;color:#fff;font-size:16px;cursor:pointer}
+body.nopanel #showp{display:block}
+
+/* ---------- the 9:16 stage (this is what viewers see) ---------- */
+#stagewrap{position:absolute;left:var(--pw);right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center}
+#stage{height:100vh;height:min(100dvh,calc((100vw - var(--pw)) * 16 / 9));aspect-ratio:9/16;background:#000;position:relative;box-shadow:0 0 0 1px #333}
+#gf{position:absolute;inset:0;width:100%;height:100%;border:0;background:#050a15;display:block}
+#err{position:absolute;left:0;right:0;top:0;padding:10px;background:#7a1c1c;color:#fff;font-size:13px;z-index:3;display:none}
+</style>
+</head>
+<body>
+
+<button id="showp" title="Show control panel">&#9776;</button>
+
+<div id="panel">
+  <h1>&#128308; LIVE MODE</h1>
+  <p class="muted">The <b>black 9:16 box</b> on the right is what viewers should see. Crop your LIVE Studio source to that box. Nothing in this panel is shown to viewers.</p>
+  <div id="size"></div>
+
+  <label class="row"><input type="checkbox" id="optLayout" checked> Live layout (big text, portrait)</label>
+  <label class="row"><input type="checkbox" id="optLadder"> Show money ladder</label>
+
+  <hr>
+  <h2>&#127908; My own voice for the guest</h2>
+  <label class="row"><input type="checkbox" id="optVoice"> Use my voice (microphone)</label>
+  <div id="micMsg" class="muted"></div>
+  <div id="meter"><i id="meterBar"></i><b id="meterThr"></b></div>
+  <label>Sensitivity (green line = "I am talking")
+    <input type="range" id="thr" min="0.03" max="0.6" step="0.01" value="0.12"></label>
+  <label class="row"><input type="checkbox" id="optAuto" checked> Go on automatically when I stop talking</label>
+  <label>Wait after silence: <b id="waitV">1.5</b> s
+    <input type="range" id="wait" min="0.8" max="3.5" step="0.1" value="1.5"></label>
+
+  <div id="prompt">
+    <div class="ptitle">YOUR LINE (say it out loud)</div>
+    <div id="ptext">(nothing to say right now)</div>
+    <button id="done">DONE &#9654;</button>
+  </div>
+  <p class="muted">Tip: use headphones, so the game sound is not picked up by your mic.</p>
+
+  <hr>
+  <button id="skip">&#9197; SKIP INTRO / CHAT</button>
+  <button id="reload">&#10227; RELOAD GAME</button>
+  <button id="hide">HIDE PANEL</button>
+  <p class="muted">Keep this window open on screen (not minimised) while you stream. Your normal game page and website are not changed by this page.</p>
+</div>
+
+<div id="stagewrap">
+  <div id="stage">
+    <div id="err"></div>
+    <iframe id="gf" title="Minecraft Legend" allow="autoplay"></iframe>
+  </div>
+</div>
+
+<!-- ========== CSS injected into the game (only while Live layout is ON) ========== -->
+<script type="text/plain" id="inj-css">
+#mc-hud{display:none}
+html.mclive #mc-hud{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;margin:0 0 6px;padding:6px 10px;background:rgba(5,12,28,.96);border:2px solid #ffb703;border-radius:12px;position:relative;z-index:12}
+#mc-hud .hl,#mc-hud .hr{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 0}
+#mc-hud .hr{align-items:flex-end;text-align:right}
+#mc-hud b{font-family:'Press Start 2P',monospace;font-size:clamp(11px,2.9vw,17px);color:#ffb703;white-space:nowrap}
+#mc-hud span{font:700 clamp(11px,2.7vw,15px) 'Rajdhani',sans-serif;color:#9ad7ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#mc-hud .ht{flex:none;width:clamp(54px,13vw,78px);height:clamp(54px,13vw,78px);border-radius:50%;border:4px solid #7cfc9a;display:flex;align-items:center;justify-content:center;font:clamp(22px,6vw,34px) 'Press Start 2P',monospace;color:#7cfc9a;background:#08121f}
+#mc-hud .ht.warn{border-color:#ffb703;color:#ffb703}
+#mc-hud .ht.dng{border-color:#ff4d4d;color:#ff4d4d;animation:mcHudP .5s infinite alternate}
+@keyframes mcHudP{to{transform:scale(1.1)}}
+
+html.mclive header{padding:6px 10px!important;justify-content:center!important}
+html.mclive .user-pill{display:none!important}
+html.mclive .brand{font-size:12px!important;align-items:center}
+html.mclive .brand-sub{font-size:9px!important;letter-spacing:.08em!important}
+html.mclive #mc-news{display:none!important}
+html.mclive #mc-skip,html.mclive #mc-skipchat{display:none!important}
+html.mclive:not(.mclive-ladder) #view-game .ladder-panel{display:none!important}
+html.mclive.mclive-ladder #view-game .ladder-panel{width:28vw!important;max-width:none!important}
+
+html.mclive #view-game{padding:4px 6px!important}
+html.mclive #view-game .studio-stage-container{flex:1 1 0!important;min-height:0!important;padding:6px!important;border-radius:12px!important}
+html.mclive .stage-top-bar{flex-wrap:wrap;gap:4px}
+html.mclive .lifelines-bar{gap:4px}
+html.mclive .ll-btn{padding:6px 9px!important;font-size:9px!important;gap:4px!important}
+html.mclive .ll-icon{font-size:14px!important}
+
+html.mclive #view-game .center-board-area{margin:6px 0 0!important;flex:none!important}
+html.mclive #view-game .tv-screen-display{padding:8px!important;gap:8px!important;border-radius:14px!important}
+html.mclive #view-game .question-box{font-size:clamp(20px,5.2vw,32px)!important;min-height:0!important;padding:12px 14px!important;line-height:1.2!important;border-radius:12px!important}
+html.mclive #view-game .options-grid{grid-template-columns:1fr!important;gap:8px!important}
+html.mclive #view-game .opt-btn{font-size:clamp(18px,4.6vw,28px)!important;min-height:0!important;padding:10px 14px!important;border-radius:12px!important}
+
+html.mclive #mc-cap{font-size:clamp(15px,4vw,24px)!important;max-width:94%!important;bottom:3%!important;padding:8px 12px!important}
+html.mclive #mc-fa{width:94%;justify-content:center;flex-wrap:wrap;gap:8px!important;bottom:3%!important}
+html.mclive #mc-fa button{font-size:11px!important;padding:10px 12px!important}
+html.mclive .ov-card{font-size:20px!important;padding:18px!important}
+html.mclive .ov-card h2{font-size:15px!important}
+</script>
+
+<!-- ========== JS injected into the game (HUD + "my own voice" guest) ========== -->
+<script type="text/plain" id="inj-js">
+(function(){
+  if(window.__mcLive)return;
+  var L=window.__mcLive={voice:false,thr:.12,autoNext:true,wait:1500,level:function(){return 0},cue:function(){},clear:function(){},cur:null};
+
+  /* ---- big HUD for viewers: question number, timer, prize, safety net ---- */
+  try{
+    var vg=document.getElementById('view-game'),st=document.getElementById('studio-stage-container');
+    if(vg&&st&&!document.getElementById('mc-hud')){
+      var h=document.createElement('div');h.id='mc-hud';
+      h.innerHTML='<div class="hl"><b id="hud-q">Q 1/15</b><span id="hud-n"></span></div><div class="ht" id="hud-t">30</div><div class="hr"><b id="hud-p">$100</b><span id="hud-s">SAFE $0</span></div>';
+      vg.insertBefore(h,st);
+    }
+  }catch(e){}
+  function upd(){
+    try{
+      var q=currentQuestionIdx|0;
+      document.getElementById('hud-q').textContent='Q '+(q+1)+'/15';
+      document.getElementById('hud-n').textContent=(username||'')+' \u00b7 LVL '+level;
+      document.getElementById('hud-p').textContent=fmt(prize(q));
+      document.getElementById('hud-s').textContent='SAFE '+fmt(guaranteedWinnings(q));
+      var t=document.getElementById('hud-t'),s=timerSeconds|0;
+      t.textContent=s;t.className='ht'+(s<=7?' dng':s<=15?' warn':'');
+    }catch(e){}
+  }
+  setInterval(upd,250);upd();
+
+  /* ---- guest speaks with YOUR voice instead of the computer voice ---- */
+  var orig=window.speakAs;
+  if(typeof orig==='function'){
+    window.speakAs=function(who,text,done){
+      if(!L.voice||who!=='guest')return orig.apply(this,arguments);
+      var seq=++speechSeq;
+      try{speechSynthesis.cancel()}catch(e){}
+      try{hostStop()}catch(e){}
+      var c={spoke:0,quiet:0,over:0},iv=0;
+      L.cur=c;
+      function finish(){
+        if(c.over)return;c.over=1;clearInterval(iv);
+        if(L.cur===c)L.cur=null;
+        try{L.clear()}catch(e){}
+        try{mouth('m-guest',0)}catch(e){}
+        if(seq!==speechSeq)return;          /* something newer took over */
+        if(done)done();
+      }
+      iv=setInterval(function(){
+        if(c.over){clearInterval(iv);return}
+        if(seq!==speechSeq){finish();return}
+        var lv=0;try{lv=L.level()}catch(e){}
+        var talk=lv>L.thr;
+        try{mouth('m-guest',talk)}catch(e){}
+        if(talk){c.spoke+=100;c.quiet=0}else if(c.spoke>=500){c.quiet+=100}
+        if(L.autoNext&&c.spoke>=500&&c.quiet>=L.wait)finish();
+      },100);
+      try{L.cue(String(text),finish)}catch(e){}
+    };
+  }
+})();
+</script>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var fr=$('gf'),SRC='minecraft-legend.html';
+  var opts={layout:true,ladder:false,auto:true,wait:1.5,thr:.12};
+  try{Object.assign(opts,JSON.parse(localStorage.getItem('mclive_opts')||'{}'))}catch(e){}
+  function save(){try{localStorage.setItem('mclive_opts',JSON.stringify(opts))}catch(e){}}
+
+  /* ----- microphone ----- */
+  var micOn=false,ac=null,an=null,buf=null,stream=null,micLevel=0,micTimer=0;
+  function micTick(){
+    if(!micOn||!an)return;
+    an.getFloatTimeDomainData(buf);
+    var s=0;for(var i=0;i<buf.length;i++)s+=buf[i]*buf[i];
+    micLevel=Math.min(1,Math.sqrt(s/buf.length)*8);
+    $('meterBar').style.width=(micLevel*100)+'%';
+    $('meterBar').style.background=micLevel>opts.thr?'#4ade80':'#4a90e2';
+  }
+  function startMic(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      $('optVoice').checked=false;$('micMsg').textContent='This browser cannot use the microphone here. Use the DONE button instead.';return;
+    }
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(s){
+      stream=s;ac=new (window.AudioContext||window.webkitAudioContext)();
+      if(ac.resume)ac.resume();
+      var src=ac.createMediaStreamSource(s);an=ac.createAnalyser();an.fftSize=1024;src.connect(an);buf=new Float32Array(an.fftSize);
+      micOn=true;clearInterval(micTimer);micTimer=setInterval(micTick,50);
+      $('micMsg').textContent='Mic is on. Speak to test the meter.';applyOpts();
+    }).catch(function(e){
+      micOn=false;$('optVoice').checked=false;
+      $('micMsg').textContent='Mic not available ('+(e&&e.name?e.name:'error')+'). Allow the microphone for this site, or use the DONE button.';applyOpts();
+    });
+  }
+  function stopMic(){
+    micOn=false;clearInterval(micTimer);
+    try{stream&&stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+    try{ac&&ac.close()}catch(e){}
+    stream=ac=an=null;micLevel=0;$('meterBar').style.width='0';$('micMsg').textContent='';applyOpts();
+  }
+
+  /* ----- talk to the game inside the frame ----- */
+  var curFin=null;
+  function W(){try{return fr.contentWindow}catch(e){return null}}
+  function showErr(m){var e=$('err');e.textContent=m;e.style.display=m?'block':'none'}
+  function applyOpts(){
+    var w=W();if(!w)return;
+    try{
+      var h=w.document.documentElement;
+      h.classList.toggle('mclive',!!opts.layout);
+      h.classList.toggle('mclive-ladder',!!opts.ladder);
+      var L=w.__mcLive;
+      if(L){L.voice=micOn&&$('optVoice').checked;L.thr=opts.thr;L.autoNext=!!opts.auto;L.wait=opts.wait*1000;L.level=function(){return micLevel}}
+      setTimeout(function(){try{w.dispatchEvent(new w.Event('resize'))}catch(e){}},60);
+    }catch(e){}
+  }
+  function inject(){
+    var w=fr.contentWindow,d;
+    try{d=w.document;d.title}catch(e){
+      showErr('Cannot reach the game. Open this page from your website (https://...github.io/.../live.html), not from a file on your computer.');return;
+    }
+    if(!d.body){return}
+    if(!d.getElementById('mclive-css')){
+      var st=d.createElement('style');st.id='mclive-css';st.textContent=$('inj-css').textContent;d.head.appendChild(st);
+    }
+    if(!d.getElementById('mclive-js')){
+      var sc=d.createElement('script');sc.id='mclive-js';sc.textContent=$('inj-js').textContent;d.body.appendChild(sc);
+    }
+    var L=w.__mcLive;
+    if(L){
+      L.cue=function(text,fin){curFin=fin;$('ptext').textContent=text;$('prompt').classList.add('on')};
+      L.clear=function(){curFin=null;$('ptext').textContent='(nothing to say right now)';$('prompt').classList.remove('on')};
+    }
+    showErr('');applyOpts();
+  }
+  fr.addEventListener('load',function(){
+    curFin=null;$('prompt').classList.remove('on');$('ptext').textContent='(nothing to say right now)';
+    try{inject()}catch(e){showErr('Live Mode setup problem: '+e.message)}
+  });
+  function loadGame(){fr.src=SRC+'?v='+Date.now()}
+
+  /* ----- panel controls ----- */
+  $('optLayout').checked=!!opts.layout;
+  $('optLadder').checked=!!opts.ladder;
+  $('optAuto').checked=!!opts.auto;
+  $('wait').value=opts.wait;$('waitV').textContent=Number(opts.wait).toFixed(1);
+  $('thr').value=opts.thr;$('meterThr').style.left=(opts.thr*100)+'%';
+
+  $('optLayout').onchange=function(){opts.layout=this.checked;save();applyOpts()};
+  $('optLadder').onchange=function(){opts.ladder=this.checked;save();applyOpts()};
+  $('optAuto').onchange=function(){opts.auto=this.checked;save();applyOpts()};
+  $('wait').oninput=function(){opts.wait=parseFloat(this.value);$('waitV').textContent=opts.wait.toFixed(1);save();applyOpts()};
+  $('thr').oninput=function(){opts.thr=parseFloat(this.value);$('meterThr').style.left=(opts.thr*100)+'%';save();applyOpts()};
+  $('optVoice').onchange=function(){if(this.checked)startMic();else stopMic()};
+  $('done').onclick=function(){if(curFin){var f=curFin;curFin=null;f()}};
+  $('skip').onclick=function(){
+    var w=W();if(!w)return;
+    try{var d=w.document,b=d.getElementById('mc-skip')||d.getElementById('mc-skipchat');if(b)b.click()}catch(e){}
+  };
+  $('reload').onclick=loadGame;
+  $('hide').onclick=function(){document.body.classList.add('nopanel')};
+  $('showp').onclick=function(){document.body.classList.remove('nopanel')};
+
+  /* show the exact size of the stage, handy for cropping */
+  function sz(){var r=$('stage').getBoundingClientRect();$('size').textContent='Stage size: '+Math.round(r.width)+' \u00d7 '+Math.round(r.height)+' px'}
+  try{new ResizeObserver(sz).observe($('stage'))}catch(e){}
+  addEventListener('resize',sz);sz();
+
+  loadGame();
+})();
+</script>
+</body>
+</html>

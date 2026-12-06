@@ -4063,6 +4063,253 @@ if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBr
   }
 })();
 </script>
+<script id="mc-bank2">
+(function(){
+/* ===== YOUR QUESTIONS =====
+   Format, one per line:  difficulty(1-10)|question|CORRECT answer|wrong 1|wrong 2|wrong 3
+   Add as many lines as you like. 1 = very easy, 10 = very hard. */
+const RAW=`
+1|What block do you get from mining stone with a normal pickaxe?|Cobblestone|Stone|Gravel|Dirt
+1|How many hearts does the player have at full health?|10|20|5|8
+1|What do you get from shearing a sheep?|Wool|Leather|String|Feather
+2|Which animal gives you leather?|Cow|Pig|Sheep|Chicken
+2|Which block do you need to build a Nether portal frame?|Obsidian|Bedrock|Netherrack|Glowstone
+3|How many obsidian blocks are needed for the smallest Nether portal (corners not needed)?|10|14|12|8
+3|Which mob is scared of cats?|Creeper|Zombie|Skeleton|Spider
+3|Besides planks, what do you need to craft a Bookshelf?|Books|Paper|Leather|Slimeballs
+3|Which of these needs at least an iron pickaxe to mine?|Diamond Ore|Coal Ore|Iron Ore|Copper Ore
+4|What does a Villager turn into when struck by lightning?|Witch|Zombie Villager|Evoker|Pillager
+4|Which block can you NOT break in Survival mode?|Bedrock|Obsidian|End Stone|Ancient Debris
+4|What is the maximum level of the Efficiency enchantment?|V|IV|III|VI
+5|Which block do you use to upgrade diamond gear to Netherite?|Smithing Table|Anvil|Grindstone|Enchanting Table
+5|Which two items craft a Netherite Ingot?|Netherite Scrap and Gold Ingots|Ancient Debris and Iron Ingots|Diamonds and Obsidian|Netherite Scrap and Diamonds
+5|How many Diamonds are needed to craft a Diamond Hoe?|2|3|1|4
+5|What is the maximum level of the Fortune enchantment?|III|II|V|IV
+6|How many bookshelves around an Enchanting Table unlock level 30 enchantments?|15|10|20|30
+6|Travelling 1 block in the Nether equals how many blocks in the Overworld?|8|4|16|2
+6|How many tiers does the biggest Beacon pyramid have?|4|3|5|6
+6|How far can a redstone signal travel before it needs a repeater?|15 blocks|8 blocks|10 blocks|20 blocks
+7|Which two enchantments cannot be put on the same sword?|Sharpness and Smite|Sharpness and Unbreaking|Smite and Looting|Smite and Mending
+7|What do you need to cure a Zombie Villager?|Splash Potion of Weakness and a Golden Apple|Enchanted Golden Apple|Bucket of Milk|Totem of Undying
+7|How many game ticks happen in one second?|20|10|60|100
+7|How much XP does the Ender Dragon drop on the first kill?|12,000|5,000|1,000|20,000
+8|Since 1.18, hostile mobs spawn in the Overworld only at which light level?|0|7|4|15
+8|What is the total height of the Overworld in blocks (1.18+)?|384|256|320|512
+8|Which of these mobs has the most health?|Warden|Wither|Ender Dragon|Iron Golem
+8|Where do you find Sniffer eggs?|Warm Ocean Ruins|Cold Ocean Ruins|Desert Wells|Jungle Temples
+9|After how many shrieks does a Sculk Shrieker summon the Warden?|4|3|5|6
+9|How many game ticks make one full Minecraft day?|24000|12000|20000|48000
+9|At which Y level is Ancient Debris most common?|15|-59|64|100
+9|Where do you find an Elytra?|An item frame on an End ship|Ender Dragon drop|Stronghold library chest|Woodland Mansion chest
+1|What do chickens lay?|Eggs|Wool|Leather|Milk
+1|Which item do you use to catch fish?|Fishing Rod|Bow|Shears|Hoe
+1|What color is a Creeper?|Green|Red|Blue|Purple
+1|Which tool is best for digging dirt?|Shovel|Axe|Hoe|Sword
+2|Which company bought Mojang in 2014?|Microsoft|Google|Sony|Nintendo
+2|Which mob drops Ender Pearls?|Enderman|Blaze|Ghast|Shulker
+2|Which block explodes when lit?|TNT|Obsidian|Glowstone|Sponge
+2|Which mob can be tamed with raw cod?|Cat|Wolf|Fox|Parrot
+2|What do bees produce?|Honey|Milk|Sugar|Slime
+2|What do you get from smelting sand?|Glass|Stone|Clay|Brick
+3|What does a compass point to?|World spawn point|Nearest village|Nearest diamond|Nearest player
+3|Which mob besides the Creeper drops Gunpowder?|Witch|Zombie|Cow|Squid
+3|What do you need to craft a Boat?|Planks|Logs|Sticks|Leather
+3|Which mob has three heads?|Wither|Ender Dragon|Ghast|Hoglin
+3|What do Pandas eat?|Bamboo|Sweet Berries|Wheat|Kelp
+3|Who created Minecraft?|Markus Persson (Notch)|Jens Bergensten|Daniel Rosenfeld|Axel Lindqvist
+4|What fuels a Brewing Stand?|Blaze Powder|Coal|Redstone|Glowstone Dust
+4|What do you need to steer a Pig?|Saddle and Carrot on a Stick|Saddle and Wheat|Only a Saddle|Leash and Carrot
+4|What is the maximum level of the Sharpness enchantment?|V|III|IV|VI
+4|What does Silk Touch let you do?|Collect blocks as they are|Mine faster|Get more drops|Break bedrock
+4|Which mob lives in swamp huts?|Witch|Evoker|Pillager|Vindicator
+4|How long is a full Minecraft day in real minutes?|20|10|30|15
+4|What is needed to craft a Beacon?|Nether Star|Diamond Block|Totem of Undying|Heart of the Sea
+5|Which structure contains Trial Spawners?|Trial Chambers|Ancient City|Bastion Remnant|Pillager Outpost
+5|What does a Lodestone do to a compass?|Makes it point to the lodestone|Points to spawn|Points to the nearest village|Makes it spin
+5|What does the Mending enchantment do?|Repairs the item using XP|Makes the item unbreakable|Doubles durability|Adds fire damage
+5|Which enchantment makes a trident return to your hand?|Loyalty|Riptide|Channeling|Impaling
+5|Which item stops Piglins from attacking you?|Wearing gold armor|Holding a torch|Carrying a water bucket|Wearing iron armor
+5|What does the Bad Omen effect trigger?|A Raid|A thunderstorm|A Wither spawn|A Phantom attack
+5|What is the maximum level of the Unbreaking enchantment?|III|II|IV|V
+6|Which update added Axolotls?|Caves and Cliffs|Nether Update|Wild Update|Update Aquatic
+6|Which update added the Warden?|The Wild Update|Caves and Cliffs|Trails and Tales|Nether Update
+6|Which update added Netherite?|Nether Update|Caves and Cliffs|Wild Update|Village and Pillage
+6|What does a Conduit give you underwater?|Water breathing, night vision and faster mining|Only water breathing|Strength and speed|Fire resistance and regeneration
+6|What is the maximum level of the Protection enchantment?|IV|V|III|VI
+6|What is the maximum level of the Looting enchantment?|III|II|IV|V
+6|Which mob can hide inside Infested Stone blocks?|Silverfish|Endermite|Vex|Slime
+6|What flower appears when the Wither kills a mob?|Wither Rose|Poppy|Allium|Blue Orchid
+7|In which year was the full version of Minecraft released?|2011|2009|2013|2014
+7|How many End Crystals sit on the obsidian pillars when you enter the End?|10|8|12|6
+7|Which item is needed to craft a Recovery Compass?|Echo Shards|Eye of Ender|Nether Star|Amethyst Shard
+7|Where do you find Echo Shards?|Ancient City chests|Strongholds|Bastion Remnants|Mineshafts
+7|Which update added Cherry Groves?|Trails and Tales|Wild Update|Caves and Cliffs|Nether Update
+7|How many Wither Skeleton Skulls do you need to summon the Wither?|3|2|4|1
+8|Which enchantment cannot be combined with Loyalty on a trident?|Riptide|Channeling|Impaling|Unbreaking
+8|What is the highest Y level you can build at in the Overworld (1.18+)?|319|256|320|384
+8|At what repair cost does an anvil show Too Expensive in Survival?|40|30|50|35
+8|How many slots does a Shulker Box have?|27|9|36|54
+8|Which block stops vibrations from reaching a Sculk Sensor?|Wool|Glass|Dirt|Obsidian
+8|What is the total weight capacity of a Bundle?|64|32|128|16
+1|Which animal says oink?|Pig|Cow|Sheep|Chicken
+1|What do you light up a dark cave with?|Torch|Dirt|Chest|Sand
+1|What do you get when you use a bucket on a cow?|Milk|Water|Honey|Lava
+1|What is the classic default player skin called?|Steve|Herobrine|Notch|Creeper
+2|Which mob makes a moo sound?|Cow|Pig|Horse|Sheep
+2|What does a Furnace need to cook food?|Fuel|Water|Glass|Redstone
+2|What do you get from killing a Skeleton?|Bones|Gunpowder|Feather|Wool
+2|I have no arms, yet I hug you with a bang. What am I?|Creeper|Zombie|Slime|Ghast
+3|What do you get from killing a Spider?|String|Bones|Gunpowder|Feather
+3|Which tool is needed to mine Obsidian?|Diamond Pickaxe|Iron Pickaxe|Stone Pickaxe|Wooden Pickaxe
+3|Which of these is NOT a real pickaxe material?|Ruby|Gold|Iron|Diamond
+3|What color is Alex's hair?|Orange|Black|Blonde|Brown
+3|I make a hmm sound and trade for emeralds. What am I?|Villager|Pillager|Witch|Evoker
+3|Which mob never attacks you?|Villager|Zombie|Skeleton|Creeper
+3|I am pale, I float in the Nether and I cry as I shoot fireballs. What am I?|Ghast|Phantom|Vex|Allay
+4|You mine 5 Diamonds and craft a Diamond Pickaxe. How many Diamonds are left?|2|3|1|0
+4|You have 3 full stacks of Cobblestone and 20 extra. How many blocks in total?|212|192|220|232
+4|What was Minecraft's early development name?|Cave Game|Block World|Mine Quest|Craft Land
+4|I teleport, I hate water and I get angry if you stare. What am I?|Enderman|Shulker|Endermite|Vex
+4|How many planks do you get from one log?|4|2|6|8
+4|How many sticks do you get from crafting with 2 planks?|4|2|3|8
+4|I grow on soul sand and most potions need me to start. What am I?|Nether Wart|Glowstone Dust|Sugar|Spider Eye
+5|A Creeper, a Zombie and a Skeleton stand together. How many legs in total?|8|6|10|7
+5|You have 9 Iron Ingots. How many Iron Blocks can you craft?|1|2|0|9
+5|How many planks do 2 Chests use in total?|16|8|12|20
+5|Which job site block turns a villager into a Farmer?|Composter|Lectern|Smoker|Barrel
+5|Which job site block turns a villager into a Librarian?|Lectern|Bookshelf|Cartography Table|Enchanting Table
+5|What is Jens Bergensten's nickname?|Jeb|Dinnerbone|Notch|Grumm
+5|Which actor played Steve in A Minecraft Movie?|Jack Black|Jason Momoa|Danny McBride|Jack Quaid
+5|I have no eyes, yet I hunt by sound and vibration in the dark. What am I?|Warden|Bat|Ghast|Phantom
+5|What is the max level of the Thorns enchantment?|III|II|IV|V
+6|How many Iron Ingots do a Bucket and a Shears need together?|5|4|6|3
+6|How many Gold Ingots are needed to craft a Golden Apple?|8|9|4|1
+6|You have 20 planks. How many Crafting Tables can you make?|5|4|10|20
+6|You have 20 Iron Ingots. How many Iron Pickaxes can you craft?|6|7|5|3
+6|A Spider has 8 legs. How many legs do 3 Spiders have?|24|16|32|18
+6|How wide is a chunk in blocks?|16|8|32|64
+6|Which job site block turns a villager into a Cleric?|Brewing Stand|Cauldron|Lectern|Grindstone
+6|Which job site block turns a villager into an Armorer?|Blast Furnace|Smoker|Furnace|Anvil
+6|Which job site block turns a villager into a Fletcher?|Fletching Table|Crafting Table|Loom|Smithing Table
+6|Which mob won the 2022 Mob Vote?|Sniffer|Rascal|Tuff Golem|Allay
+6|What is the max level of Fire Aspect?|II|III|I|IV
+6|What spawns the mobs inside Trial Chambers?|Trial Spawner|Monster Spawner|Sculk Shrieker|Spawn Egg
+7|You have 10 Diamonds. How many Diamond Swords can you craft?|5|3|10|2
+7|How many Iron Ingots equal the 4 Iron Blocks in an Iron Golem?|36|16|27|40
+7|Which mob won the 2021 Mob Vote?|Allay|Glare|Copper Golem|Sniffer
+7|Which mob won the 2020 Mob Vote?|Glow Squid|Iceologer|Moobloom|Glare
+7|Which mob won the 2023 Mob Vote?|Armadillo|Crab|Penguin|Sniffer
+7|What is the max level of Frost Walker?|II|III|I|IV
+7|What is the max level of Depth Strider?|III|II|IV|V
+7|What is the max level of Soul Speed?|III|II|IV|V
+7|What is the max level of Knockback?|II|III|I|IV
+8|How many blocks can a Piston push at once?|12|8|10|16
+8|How many blocks can a Sticky Piston pull back?|1|2|3|0
+8|How many blocks are needed for a full 4 tier Beacon pyramid?|164|120|140|200
+8|What is the max level of Swift Sneak?|III|II|IV|V
+8|What is the max level of Sweeping Edge?|III|II|IV|V
+8|What is the max level of Riptide?|III|II|IV|V
+8|One redstone tick equals how many game ticks?|2|1|4|10
+8|Which redstone component can delay a signal for up to 4 redstone ticks?|Repeater|Comparator|Observer|Hopper
+9|At which Y level are Diamonds most common in 1.18+?|-59|-16|11|15
+9|How many Eyes of Ender does a full End Portal need if none are pre-filled?|12|10|8|16
+9|What is the max level of the Breach enchantment on a Mace?|IV|III|V|II
+9|What is the max level of the Density enchantment on a Mace?|V|IV|III|VI
+10|What is the maximum redstone signal strength?|15|16|14|20
+10|How many End Gateway portals can generate around the main End island?|20|10|8|12
+10|What is the max level of the Wind Burst enchantment?|III|II|IV|V
+1|What do you get from breaking a Melon block?|Melon Slices|Melon Seeds|Pumpkin|Apple
+1|Which tool do you use to shear a sheep?|Shears|Axe|Pickaxe|Bucket
+1|Which mob gives you Feathers?|Chicken|Cow|Pig|Sheep
+1|Which block can you sleep in?|Bed|Chest|Furnace|Anvil
+1|What do you get from cooking raw beef?|Steak|Bread|Cookie|Cake
+2|Which block do Endermen love to pick up?|Grass Block|Bedrock|Obsidian|Lava
+2|What do you use for the handle of a pickaxe?|Sticks|Planks|Logs|String
+2|Which mob drops Rotten Flesh?|Zombie|Skeleton|Creeper|Spider
+2|What happens to Zombies in daylight?|They burn|They heal|They sleep|They grow
+2|What does a Zombie drop?|Rotten Flesh|Bones|Gunpowder|String
+3|Which animal can you milk besides a cow?|Goat|Pig|Horse|Wolf
+3|What do you feed a Wolf to breed it?|Meat|Wheat|Carrots|Seeds
+3|Which block falls when nothing is under it?|Sand|Dirt|Stone|Wool
+3|What do you get from killing a Slime?|Slimeball|Gunpowder|String|Bone
+4|What two items craft a Torch?|Stick and Coal|Stick and Redstone|Planks and Coal|Stick and Iron
+4|What do you need to craft a Flint and Steel?|Iron Ingot and Flint|Iron Ingot and Coal|Gold Ingot and Flint|Stick and Flint
+4|Which item does Gravel sometimes drop?|Flint|Coal|Iron Ingot|Clay
+4|You have 2 full stacks of Arrows and 10 extra. How many arrows in total?|138|128|148|74
+4|How many Iron Ingots does an Iron Helmet need?|5|4|8|3
+5|Which item is used to breed Horses?|Golden Carrot|Wheat|Bone|Carrot
+5|Which of these is NOT an ingredient of Cake?|Bread|Milk|Sugar|Egg
+5|How many Diamonds does a Diamond Chestplate need?|8|5|7|9
+5|What does the Loyalty enchantment do?|Trident returns to you|Trident burns mobs|Trident pulls you forward|Trident summons lightning
+5|What does the Channeling enchantment do?|Summons lightning in storms|Pulls you through water|Returns the trident|Adds fire damage
+5|What does the Riptide enchantment do?|Launches you through water or rain|Returns the trident|Summons lightning|Adds fire damage
+5|Which villager profession uses a Loom?|Shepherd|Farmer|Fisherman|Fletcher
+5|Which villager profession uses a Grindstone?|Weaponsmith|Armorer|Toolsmith|Mason
+6|What does the Frost Walker enchantment do?|Turns water into ice|Lets you walk on lava|Gives speed|Freezes mobs
+6|Which enchantment makes you faster on Soul Sand?|Soul Speed|Depth Strider|Swift Sneak|Frost Walker
+6|How many Iron Ingots does a Hopper need?|5|4|6|3
+6|How many Iron Ingots does a Compass need?|4|3|5|2
+6|What is the maximum stack size of Ender Pearls?|16|64|1|8
+6|Which Nether mob stays neutral until you attack it?|Zombified Piglin|Blaze|Ghast|Magma Cube
+7|Which update added Trial Chambers?|Tricky Trials|Trails and Tales|The Wild Update|Caves and Cliffs
+7|Which update added the Sniffer?|Trails and Tales|The Wild Update|Caves and Cliffs|Nether Update
+7|Which update added Camels?|Trails and Tales|The Wild Update|Caves and Cliffs|Update Aquatic
+7|Which update added the Allay?|The Wild Update|Trails and Tales|Caves and Cliffs|Village and Pillage
+7|Which update added Bees?|Buzzy Bees|Update Aquatic|Village and Pillage|Nether Update
+8|How many Netherite Scrap do you need for one Netherite Ingot?|4|3|2|9
+8|At which Y level is sea level in the Overworld?|63|64|62|60
+8|How many Iron Ingots craft a Minecart?|5|3|4|8
+8|How many slots does a Hopper have?|5|9|3|27
+9|What is the max level of Quick Charge?|III|II|IV|V
+9|What is the max level of Lure?|III|II|IV|V
+9|What is the max level of Piercing?|IV|III|V|II
+9|What is the max level of Impaling?|V|III|IV|VI
+10|How many HP does the Ender Dragon have?|200|100|500|300
+10|How many HP does the Wither have in Java Edition?|300|200|500|600
+10|How many HP does the Warden have?|500|300|250|400
+10|What is the max level of Multishot?|I|II|III|IV
+`;
+const B2=RAW.trim().split('\n').map(l=>{const p=l.split('|').map(s=>s.trim());return{d:+p[0],q:p[1],c:p[2],w:p.slice(3,6)}})
+  .filter(b=>b.q&&b.c&&b.w.length===3&&b.d>=1&&b.d<=10);
 
+/* remembers used bank questions (so they do not repeat) */
+const K='mc_seen_b2';let used=new Set;
+try{used=new Set(JSON.parse(localStorage.getItem(K)||'[]'))}catch(e){}
+const saveUsed=()=>{try{localStorage.setItem(K,JSON.stringify([...used]))}catch(e){}};
+
+/* difficulty (1-10) of the auto-generated questions */
+const R={drops:2,dim:2,tier:4,ttype:4,sdim:4,craft:5,stack:5,health:5,food:5,potion:6,ench:6,sfeat:6};
+function gd(q){const p=String(q.key||'').split('|'),t=p[0];
+ if(t==='f')return R[p[1]]||5;
+ if(t==='r')return (R[p[1]]||5)+1;
+ if(t==='c1')return 1; if(t==='c0')return 3;
+ if(t==='s')return p[1]==='true'?6:7;
+ if(t==='m')return 8; if(t==='a')return 8;
+ return 3;}
+const GEN=[qFwd,qFwd,qRev,()=>qCat(true),()=>qCat(false),()=>qStmt(true),()=>qStmt(false),qCompare,qArith];
+
+function fromBank(target){
+ let c=B2.filter(b=>!used.has(b.q)&&Math.abs(b.d-target)<=1.2);
+ if(!c.length)c=B2.filter(b=>!used.has(b.q)&&b.d>=target-2);   /* never go much easier */
+ if(!c.length){B2.forEach(b=>used.delete(b.q));c=B2.filter(b=>Math.abs(b.d-target)<=1.2)}
+ if(!c.length)return null;
+ const b=pick(c);used.add(b.q);saveUsed();
+ const q=mk(b.q,b.c,b.w);q.key='b2|'+b.q;return q;}
+
+window.generateQuestion=function(){
+ /* one difficulty line across ALL levels: L1 ends ~5, L2 starts ~5.5 and ends ~9.7, L3+ = 10 */
+ const step=currentQuestionIdx+(level-1)*15,target=Math.min(10,1+step*.3);
+ let out=null;
+ if(B2.length&&Math.random()<.55)out=fromBank(target);
+ for(let t=0;!out&&t<80;t++){
+  let q=null;try{q=pick(GEN)()}catch(e){}
+  if(!q||!q.opts||q.opts.length!==4||q.ans<0||q.q===lastQ)continue;
+  if(seen.has(q.key)&&t<70)continue;
+  if(Math.abs(gd(q)-target)<=1)out=q;
+ }
+ if(!out)out=fromBank(target)||qBank();
+ remember(out.key);lastQ=out.q;return out;};
+})();
+</script>
 </body>
 </html>

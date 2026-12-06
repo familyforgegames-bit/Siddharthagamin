@@ -3002,7 +3002,7 @@ const _pf=window.playFanfare;window.playFanfare=function(){if(dim)lightsOn();ret
   };
 
   /* ===== 3. BREAK WITH 21 ROTATING ADS (break-ad-1.mp3 ... break-ad-21.mp3) ===== */
-  var AD_MAX=21,prevBreak=window.offerBreak,tok=0,au=null,mus=null,syn=0,vol=1;
+  var AD_MAX=24,prevBreak=window.offerBreak,tok=0,au=null,mus=null,syn=0,vol=1;
   var BACK=["And we are back! Let us get ready for the next question. Good luck!","Welcome back, everyone! The clock is ready, and so is our contestant. Let us play!","The break is over! Back to the game, and good luck!"];
   function bagNext(){
     var bag=[],last=0;
@@ -3484,6 +3484,10 @@ if(PAYPAL)ROWS.push(['SUPPORT',PAYPAL,'#ffb703']);
 
 var F="'Press Start 2P',monospace",box=null,cv=null,raf=0,on=0;
 
+/* lets other code say "highlight this row now" */
+var FOCUS={k:'',until:0};
+window.mcSocialFocus=function(k,sec){FOCUS.k=k||'';FOCUS.until=performance.now()+(sec||8)*1000};
+
 function fit(g,s,px,maxW){g.font=px+'px '+F;while(px>7&&g.measureText(s).width>maxW){px--;g.font=px+'px '+F}return px}
 function txt(g,s,x,y,px,col,al){g.textAlign=al||'center';g.textBaseline='middle';g.font=px+'px '+F;g.fillStyle='#000';g.fillText(s,x+1,y+1);g.fillStyle=col;g.fillText(s,x,y)}
 
@@ -3508,6 +3512,10 @@ function draw(ts){
  txt(g,'FOLLOW THE FORGE SQUAD',w/2,h*.085,tp,'#ffb703');
 
  var top=h*.16,rowH=h*.82/n,hi=Math.floor(t/2.5)%n,i,y,c;
+
+ /* if a row was requested, lock the highlight on it */
+ if(FOCUS.k&&performance.now()<FOCUS.until){var fi=-1;for(i=0;i<n;i++)if(ROWS[i][0]===FOCUS.k)fi=i;if(fi>=0)hi=fi}
+
  for(i=0;i<n;i++){
   y=top+i*rowH;c=ROWS[i][2];
   g.fillStyle=i===hi?'rgba(255,255,255,.16)':'rgba(255,255,255,.05)';
@@ -3524,7 +3532,6 @@ function draw(ts){
 function show(){build();if(!box)return;on=1;window.__mcBreak=1;box.classList.add('on');if(!raf)raf=requestAnimationFrame(draw)}
 function hide(){on=0;window.__mcBreak=0;if(box)box.classList.remove('on')}
 
-/* hook into break start/stop */
 var oAd=window.mcAd;
 window.mcAd=function(v){var r;if(typeof oAd==='function'){try{r=oAd.apply(this,arguments)}catch(e){}}if(v)show();else hide();return r};
 ['loadNextQuestion','resetGameState','toMenu','beginGame','walkAway','levelUp'].forEach(function(n){
@@ -3534,5 +3541,53 @@ var oT=window.mcShowTest;window.mcShowTest=function(m){if(typeof oT==='function'
 var oS=window.mcShowStop;window.mcShowStop=function(){hide();if(typeof oS==='function')return oS.apply(this,arguments)};
 })();
 </script>
+<script id="mc-social-sync">
+(function(){
+if(window.__mcSync)return;window.__mcSync=1;
+
+/* [seconds into the audio, row name, seconds to hold]. Times are estimates: tune with the T key. */
+var CUES={
+ 'break-ad-22.mp3':[[9,'KICK',10]],
+ 'break-ad-23.mp3':[[10,'INSTAGRAM',12]],
+ 'break-ad-24.mp3':[[8,'YOUTUBE',2.5],[10.5,'KICK',1.5],[12,'TIKTOK',1.5],[13.5,'INSTAGRAM',1.5],[15,'FACEBOOK',2],[22,'SUPPORT',8]]
+};
+
+/* mp3 break ads: follow the audio clock */
+var NA=window.Audio,cur=null;
+window.Audio=function(src){
+ var a=new NA(src);
+ try{
+  var f=String(src||'').split('/').pop(),cues=CUES[f];
+  if(cues){
+   var i=0;
+   a.addEventListener('playing',function(){cur=a});
+   a.addEventListener('seeked',function(){i=0});
+   a.addEventListener('timeupdate',function(){
+    while(i<cues.length&&a.currentTime>=cues[i][0]){window.mcSocialFocus&&mcSocialFocus(cues[i][1],cues[i][2]||6);i++}
+   });
+  }
+ }catch(e){}
+ return a;
+};
+window.Audio.prototype=NA.prototype;
+
+/* press T while a break ad plays: prints the time so you can fix the cues above */
+addEventListener('keydown',function(e){if(e.key==='t'&&cur)console.log('cue time:',cur.currentTime.toFixed(1))});
+
+/* host lines spoken by the game voice: match keywords in the text */
+var KW=[[/kick/i,'KICK'],[/instagram|lionforge/i,'INSTAGRAM'],[/tiktok|family forge twenty/i,'TIKTOK'],[/youtube|subscribe/i,'YOUTUBE'],[/facebook/i,'FACEBOOK'],[/paypal|support the show/i,'SUPPORT']];
+function cueText(t){
+ var hits=[];
+ KW.forEach(function(k){var m=t.search(k[0]);if(m>=0)hits.push([m,k[1]])});
+ if(!hits.length)return;
+ hits.sort(function(a,b){return a[0]-b[0]});
+ var dur=Math.max(2,t.length*.065),step=dur/hits.length;
+ hits.forEach(function(h,i){setTimeout(function(){window.mcSocialFocus&&mcSocialFocus(h[1],step+1)},i*step*1000)});
+}
+var oS=window.speakTextHuman;
+if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBreak&&typeof t==='string')cueText(t)}catch(e){}return oS.apply(this,arguments)};
+})();
+</script>
+</body>
 </body>
 </html>

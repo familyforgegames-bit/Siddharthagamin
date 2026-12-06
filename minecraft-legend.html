@@ -3096,5 +3096,90 @@ const _pf=window.playFanfare;window.playFanfare=function(){if(dim)lightsOn();ret
   });
 })();
 </script>
+  <script id="mc-hall-of-fame">
+(function(){
+  var KEY='mc_hof_v1',RES=['alex ai','minecraftpro_leo','luan_craft'];
+  var hof={players:{}};
+  try{var s0=JSON.parse(localStorage.getItem(KEY)||'null');if(s0&&s0.players)hof=s0}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(hof))}catch(e){}}
+  function rec(name){
+    var k=String(name).toLowerCase(),p=hof.players[k];
+    if(!p){p=hof.players[k]={name:name,country:'',first:Date.now(),last:Date.now(),plays:0,earned:0,best:1,millions:[]}}
+    p.name=name;p.last=Date.now();
+    try{var c=((stats[name]||{}).profile||{}).country;if(c)p.country=c}catch(e){}
+    return p;
+  }
+
+  /* one-time import of players already saved in the game */
+  try{
+    Object.keys(stats).forEach(function(n){
+      if(RES.indexOf(n.toLowerCase())>=0)return;
+      if(hof.players[n.toLowerCase()])return;
+      var u=stats[n],so=u.solo||{},pv=u.pvp||{},e=(so.earn||0)+(pv.earn||0);
+      if(!u.profile&&e<=0)return;
+      var p=rec(n);p.earned=e;p.plays=1;
+      p.best=Math.max(so.level||1,pv.level||1);
+      var m=Math.max(0,(so.level||1)-1)+Math.max(0,(pv.level||1)-1);
+      for(var i=0;i<m;i++)p.millions.push({t:0,mode:'earlier'});
+    });
+  }catch(e){}
+  save();
+
+  /* record every game start */
+  var _bg=window.beginGame;
+  if(typeof _bg==='function')window.beginGame=function(){
+    try{var p=rec(username);p.plays++;save()}catch(e){}
+    return _bg.apply(this,arguments);
+  };
+
+  /* record every cent earned (lifetime, never reset) */
+  var _bk=window.bank;
+  if(typeof _bk==='function')window.bank=function(a){
+    if(a>0)try{var p=rec(username);p.earned+=a;var lv=S().level;if(lv>p.best)p.best=lv;save()}catch(e){}
+    return _bk.apply(this,arguments);
+  };
+
+  /* record every $1,000,000 win */
+  var _lc=window.levelComplete;
+  if(typeof _lc==='function')window.levelComplete=function(){
+    try{
+      var p=rec(username),lv=S().level;
+      p.millions.push({t:Date.now(),mode:gameMode,level:lv});
+      if(lv+1>p.best)p.best=lv+1;
+      save();
+      setTimeout(function(){try{toast('\uD83D\uDC51 '+username+' joins the $1,000,000 club!')}catch(e){}},1500);
+    }catch(e){}
+    return _lc.apply(this,arguments);
+  };
+
+  /* leaderboard: two extra tabs */
+  var _sl=window.showLeaderboard;
+  window.showLeaderboard=function(){
+    _sl.apply(this,arguments);
+    try{
+      var t=document.getElementById('lb-tabs');
+      if(t){
+        t.style.flexWrap='wrap';
+        t.insertAdjacentHTML('beforeend',[['hof','\uD83D\uDC51 $1M CLUB'],['all','ALL PLAYERS']].map(function(m){
+          return '<button class="mc-btn" style="min-width:0;font-size:9px;'+(lbTab===m[0]?'outline:3px solid #ffb703':'')+'" onclick="lbTab=\''+m[0]+'\';showLeaderboard()">'+m[1]+'</button>';
+        }).join(''));
+      }
+      var isH=(lbTab==='hof'||lbTab==='all');
+      var names=isH?['Rank','Player','$1M Wins','Lifetime Won']:['Rank','Player','Level','Total Won'];
+      document.querySelectorAll('#lb-modal thead th').forEach(function(h,i){h.textContent=names[i]});
+      if(!isH)return;
+      var list=Object.keys(hof.players).map(function(k){return hof.players[k]});
+      if(lbTab==='hof')list=list.filter(function(p){return p.millions.length>0});
+      list.sort(function(a,b){return (b.millions.length-a.millions.length)||(b.earned-a.earned)});
+      var tb=document.getElementById('lb-rows');
+      tb.innerHTML=list.length?list.map(function(p,i){
+        var last=p.millions.filter(function(m){return m.t}).pop();
+        var sub=last?'<br><small style="color:#9ad7ff">last $1M win: '+new Date(last.t).toLocaleDateString()+'</small>':'';
+        return '<tr><td>#'+(i+1)+'</td><td style="color:var(--gold);font-weight:bold">'+(p.millions.length?'\uD83D\uDC51 ':'')+flag(p.country)+' '+esc(p.name)+sub+'</td><td>'+(p.millions.length?'\uD83D\uDC51 x'+p.millions.length:'-')+'</td><td style="color:var(--emerald);font-weight:bold">'+fmt(p.earned)+'</td></tr>';
+      }).join(''):'<tr><td colspan="4">'+(lbTab==='hof'?'Nobody has won $1,000,000 yet. Be the first!':'No players yet')+'</td></tr>';
+    }catch(e){}
+  };
+})();
+</script>
 </body>
 </html>

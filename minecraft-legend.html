@@ -3399,5 +3399,67 @@ setInterval(function(){
 },150);
 })();
 </script>
+  <script id="mc-tv-focus-full">
+(function(){
+  var k = 0, tex = null, cvs = null, orig = null, ready = false;
+
+  var iv = setInterval(function(){
+    var M = window.MC3D;
+    if(!M || !M.cam || !M.SCR || !M.T || typeof window.mcPost !== 'function') return;
+    clearInterval(iv);
+
+    var T = M.T, cam = M.cam, SCR = M.SCR, prevPost = window.mcPost;
+
+    /* canvas that will be shown on the big wall TV */
+    cvs = document.createElement('canvas');
+    cvs.width = 896; cvs.height = 390;
+    tex = new T.CanvasTexture(cvs);
+    tex.encoding = T.sRGBEncoding;
+    orig = SCR.material.map;           /* the normal "WHO WANTS TO BE A MINECRAFT LEGEND" screen */
+    ready = true;
+
+    var tgt = new T.Vector3(0, 5.2, -13.55);   /* centre of the back wall TV */
+    var tp = new T.Vector3(), dir = new T.Vector3(), look = new T.Vector3(), pos = new T.Vector3();
+
+    window.mcPost = function(n){
+      prevPost(n);
+
+      var box = document.getElementById('mc-show');
+      var on = !!(box && box.classList.contains('on'));
+
+      /* ---- 1. wall TV mirrors the show panel (photos, mini games, facts, break ads) ---- */
+      if(on){
+        var src = box.querySelector('canvas');
+        if(src && src.width > 20 && src.height > 20){
+          var g = cvs.getContext('2d');
+          g.fillStyle = '#05080f'; g.fillRect(0, 0, 896, 390);
+          var s = Math.min(896 / src.width, 390 / src.height);
+          var w = src.width * s, h = src.height * s;
+          g.drawImage(src, (896 - w) / 2, (390 - h) / 2, w, h);
+          tex.needsUpdate = true;
+        }
+        if(SCR.material.map !== tex){ SCR.material.map = tex; SCR.material.needsUpdate = true; }
+      } else if(SCR.material.map === tex){
+        SCR.material.map = orig; SCR.material.needsUpdate = true;
+      }
+
+      /* ---- 2. camera glides to the back TV while the show is on ---- */
+      k += ((on ? 1 : 0) - k) * .06;
+      if(k < .002) return;
+      var e = k * k * (3 - 2 * k);
+      var vf = cam.fov * Math.PI / 180,
+          hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect),
+          d = Math.max(7.6 / Math.tan(hf / 2), 3.4 / Math.tan(vf / 2)); /* fits the whole TV, portrait or landscape */
+      tp.set(0, 5.2, -13.55 + d);
+      cam.getWorldDirection(dir);
+      look.copy(cam.position).addScaledVector(dir, 10);
+      pos.copy(cam.position).lerp(tp, e);
+      look.lerp(tgt, e);
+      cam.position.copy(pos);
+      cam.lookAt(look);
+    };
+  }, 300);
+})();
+</script>
 </body>
 </html>

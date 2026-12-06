@@ -3588,6 +3588,205 @@ var oS=window.speakTextHuman;
 if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBreak&&typeof t==='string')cueText(t)}catch(e){}return oS.apply(this,arguments)};
 })();
 </script>
-</body>
+<!-- =====================================================================
+  PHONE A FRIEND ADD-ON
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER all the other scripts (after the last </script>).
+  live.html needs no change.
+===================================================================== -->
+<style id="ff-phone-css">
+.login-box.ex .fr-group{display:none!important}
+.ov-card .ovf{display:block;width:100%;margin:8px 0;padding:12px;background:#000;border:2px solid var(--blue-glow);color:#fff;font:20px Rajdhani,sans-serif}
+.ov-card .callclk{font-family:'Press Start 2P',monospace;font-size:16px;color:var(--gold);min-height:22px;margin:6px 0}
+</style>
+<script id="ff-phone-js">
+(function(){
+  if(window.__ffPhone)return;window.__ffPhone=1;
+  var $=function(i){return document.getElementById(i)};
+  var capf=function(s){return s.charAt(0).toUpperCase()+s.slice(1)};
+
+  /* [key, label, default gender] */
+  var REL=[['wife','Wife','f'],['husband','Husband','m'],['son','Son','m'],['daughter','Daughter','f'],
+           ['father','Father','m'],['mother','Mother','f'],['uncle','Uncle','m'],['auntie','Auntie','f'],
+           ['brother','Brother','m'],['sister','Sister','f'],['friend','Friend',''],['teacher','Teacher',''],['other','Other (type who below)','']];
+  var relOpts=function(){return '<option value="">Choose who you will call...</option>'+REL.map(function(r){return '<option value="'+r[0]+'">'+r[1]+'</option>'}).join('')};
+  function wire(relId,gId,othId){
+    var s=$(relId);if(!s)return;
+    s.onchange=function(){
+      var r=REL.filter(function(x){return x[0]===s.value})[0];
+      if(r&&r[2])$(gId).value=r[2];
+      var o=$(othId);if(o)(o.closest?o.closest('.input-group')||o:o).style.display=s.value==='other'?'':'none';
+    };
+  }
+
+  /* ---------- 1. REGISTRATION: who will you phone? ---------- */
+  var hobby=$('hobby-input'),hg=hobby&&hobby.closest('.input-group');
+  if(hg){
+    hg.insertAdjacentHTML('afterend',
+     '<div class="input-group fr-group"><label>\uD83D\uDCDE Phone a Friend: who will you call?</label><select id="fr-rel">'+relOpts()+'</select></div>'
+    +'<div class="input-group fr-group"><label>Their name</label><input type="text" id="fr-name" placeholder="e.g. Ahmed"></div>'
+    +'<div class="input-group fr-group"><label>Their gender</label><select id="fr-g"><option value="m">Male (Mr.)</option><option value="f">Female (Ms.)</option></select></div>'
+    +'<div class="input-group fr-group" style="display:none"><label>Who are they? (e.g. neighbour)</label><input type="text" id="fr-oth" placeholder="neighbour"></div>');
+    wire('fr-rel','fr-g','fr-oth');
+  }
+
+  var pending=null;
+  var _hl=window.handleLogin;
+  window.handleLogin=function(){
+    var lb=document.querySelector('#view-login .login-box'),isNew=lb&&!lb.classList.contains('ex');
+    pending=null;
+    if(isNew&&$('fr-rel')){
+      var rel=$('fr-rel').value,nm=$('fr-name').value.trim(),oth=$('fr-oth').value.trim();
+      if(!rel){toast('Please choose who you will phone for Phone a Friend');return}
+      if(!nm){toast('Please type the name of the person you will phone');return}
+      if(rel==='other'&&!oth){toast('Please say who this person is');return}
+      pending={rel:rel,name:nm,g:$('fr-g').value||'m',custom:oth};
+    }
+    return _hl.apply(this,arguments);
+  };
+  /* the game calls applyProfile() right after it saves a NEW player: add the friend to that profile */
+  var _ap=window.applyProfile;
+  window.applyProfile=function(){
+    try{
+      if(pending&&stats[username]&&stats[username].profile){stats[username].profile.friend=pending;pending=null;sv()}
+    }catch(e){}
+    return _ap.apply(this,arguments);
+  };
+
+  /* ---------- 2. helpers for the phone call ---------- */
+  function getF(){var p=((stats[username]||{}).profile)||{};return p.friend||null}
+  function relWord(f){return f.rel==='other'?(f.custom||'friend').toLowerCase():f.rel}
+  function title(f){return (f.g==='f'?'Ms. ':'Mr. ')+f.name}
+  function addr(f){
+    var m={wife:'dear wife',husband:'dear husband',son:'son',daughter:'daughter',father:'father',mother:'mother',uncle:'uncle',auntie:'auntie',brother:'brother',sister:'sister',friend:'my friend',teacher:'teacher'};
+    return f.rel==='other'?(f.custom?'my '+relWord(f):f.name):(m[f.rel]||f.name);
+  }
+  var TAIL={wife:'Good luck, my dear!',husband:'Good luck, my dear!',son:'You can do it!',daughter:'You can do it!',father:'Good luck, my child!',mother:'Good luck, my child!',uncle:'Good luck, champ!',auntie:'Good luck, champ!',brother:'You can do it, brother!',sister:'You can do it, sister!',friend:'You can do it, buddy!',teacher:'I believe in you!'};
+  var tail=function(f){return TAIL[f.rel]||'Good luck!'};
+  var gProf=function(){return ((stats[username]||{}).profile)||{}};
+
+  /* ---------- 3. friend voice matches the person (male / female) ---------- */
+  var FE=/Zira|Samantha|Aria|Jenny|Susan|Hazel|Female|Karen|Victoria|Moira|Fiona|Libby|Sonia|Michelle|Emma|Heera|Eva|Catherine|Natasha|Linda|Allison|Ava|Joanna|Salli|Kimberly|Nicole|Tessa|Veena|Amy|Olivia|Kendra|Ivy/i,
+      MA=/David|Mark|Guy|Ryan|Daniel|George|James|Aaron|Davis|Male|Thomas|Ethan|Roger|Fred|Rishi|Brian|Alex|Tom|Matthew|Joey|Justin|Kevin|Arthur|Oliver|Liam|William|Christopher|Eric|Jason|Tony|Ravi|Prabhat/i;
+  var _pv=window.pickVoice;
+  if(typeof _pv==='function')window.pickVoice=function(slot){
+    if(window.__frG){
+      try{
+        var f=window.__frG==='f',vs=speechSynthesis.getVoices().filter(function(v){return /^en/i.test(v.lang)}),
+            pool=vs.filter(function(v){return f?FE.test(v.name):(MA.test(v.name)&&!FE.test(v.name))}).sort(function(a,b){return scoreVoice(b)-scoreVoice(a)}),
+            gv=null;try{gv=gInfo().v}catch(e){}
+        var alt=pool.filter(function(v){return !gv||v.name!==gv.name}),v=alt[0]||pool[0];
+        if(v)return v;
+      }catch(e){}
+    }
+    return _pv.apply(this,arguments);
+  };
+  var _sa=window.speakAs;
+  if(typeof _sa==='function')window.speakAs=function(who){
+    var f=who==='friend'?getF():null;
+    if(f){window.__frG=f.g;window.__frK=f.rel}
+    try{return _sa.apply(this,arguments)}finally{window.__frG=null}
+  };
+  if(window.speechSynthesis){
+    var _sp=speechSynthesis.speak;
+    speechSynthesis.speak=function(u){
+      if(window.__frG){var f=window.__frG==='f',k=window.__frK;u.pitch=f?(k==='daughter'?1.45:1.25):(k==='son'?1.25:.98)}
+      return _sp.call(speechSynthesis,u);
+    };
+  }
+
+  /* ---------- 4. asks for the friend if this saved player does not have one yet ---------- */
+  function askFriend(ok,cancel){
+    showOv('<h2>\uD83D\uDCDE WHO WILL YOU PHONE?</h2><p>Choose the person you will call for Phone a Friend. You only do this once.</p>'
+      +'<select id="ov-rel" class="ovf">'+relOpts()+'</select><input id="ov-name" class="ovf" placeholder="Their name">'
+      +'<select id="ov-g" class="ovf"><option value="m">Male (Mr.)</option><option value="f">Female (Ms.)</option></select>'
+      +'<div style="display:none"><input id="ov-oth" class="ovf" placeholder="Who are they? (e.g. neighbour)"></div>'
+      +'<button id="ov-save">SAVE &amp; CALL</button><button class="ghost" id="ov-cancel">CANCEL</button>');
+    wire('ov-rel','ov-g','ov-oth');
+    $('ov-cancel').onclick=function(){hideOv();if(cancel)cancel()};
+    $('ov-save').onclick=function(){
+      var rel=$('ov-rel').value,nm=$('ov-name').value.trim(),oth=$('ov-oth').value.trim();
+      if(!rel)return toast('Please choose who you will phone');
+      if(!nm)return toast('Please type their name');
+      if(rel==='other'&&!oth)return toast('Please say who this person is');
+      var u=stats[username]=stats[username]||{};u.profile=u.profile||{};
+      u.profile.friend={rel:rel,name:nm,g:$('ov-g').value||'m',custom:oth};sv();hideOv();ok();
+    };
+  }
+
+  /* ---------- 5. THE PHONE CALL ---------- */
+  var phIv=0;
+  window.usePhone=function(){
+    var b=$('ll-phone');
+    if(b.classList.contains('used')||!currentQ||qLocked||OV.classList.contains('on'))return;
+    if(!allRev()){toast('Wait until all options are read!');return}
+    var f=getF();
+    if(!f){pauseT();return askFriend(function(){window.usePhone()},function(){resumeT()})}
+    if(!llOk('ll-phone'))return;
+    var who=username+"'s "+relWord(f)+', '+title(f);
+    chain([
+      ['guest',pick(['This one is tricky. Let me phone a friend. I will call my '+relWord(f)+'.','I think my '+relWord(f)+' can help me here. Let me make a call.','Hmm, let me call my '+relWord(f)+'. I am sure they know a lot.'])],
+      ['host',pick(['Dear computer, please call '+who+'.','Of course! Dear computer, please dial '+who+'.','Let us make the call. Dear computer, please connect us to '+who+'.'])]
+    ],function(){
+      showOv('<h2>\uD83D\uDCDE CALLING '+esc(title(f).toUpperCase())+'...</h2><div class="ring">\uD83D\uDCDE</div><p>Ring... ring...</p>');
+      var n=0,rg=setInterval(function(){playBeep(480,'sine',.25);if(++n>=3){clearInterval(rg);connect(f)}},800);
+    });
+  };
+
+  function connect(f){
+    var v=visIdx(),u=username,g=gProf(),he=g.g==='f'?'she':'he',his=g.g==='f'?'her':'his';
+    window._phq=currentQ.q+'  '+v.map(function(i){return 'ABCD'[i]+': '+currentQ.opts[i]}).join('  ');
+    showOv('<h2>\uD83D\uDCDE '+esc(title(f).toUpperCase())+' ('+esc(relWord(f).toUpperCase())+')</h2>'
+      +'<div class="say" id="ph-say">"..."</div>'
+      +'<div class="phq"><b>'+esc(currentQ.q)+'</b><br>'+v.map(function(i){return 'ABCD'[i]+': '+esc(currentQ.opts[i])}).join('<br>')+'</div>'
+      +'<div class="callclk" id="ph-clk"></div>'
+      +'<button id="ph-send" disabled>CONNECTING...</button>'
+      +'<button class="ghost" onclick="askReal()">ASK A REAL PERSON (WhatsApp / copy)</button>');
+    var hello=pick(['Hello?','Hello, who is this?','Hello? Yes, speaking!']);
+    var intro='Hello '+title(f)+', this is Steve from Who Wants to Be a Minecraft Legend, and I have '+u+' with me here. '
+      +capf(he)+' is doing really well, but now '+he+' needs your help. The next voice will be '+his+', and you have thirty seconds to answer. Here we go!';
+    var after='Oh, hello Steve! Of course, '+u+' is doing great. I will do my best to help.';
+    var say=function(t){var e=$('ph-say');if(e)e.innerText='"'+t+'"'};
+    say(hello);
+    chain([['friend',hello],['host',intro],['friend',after]],function(){
+      var b=$('ph-send');if(!b)return;
+      say(after);b.disabled=false;b.textContent='ASK MY '+relWord(f).toUpperCase()+' \u25B6';b.onclick=function(){window.phoneSend()};
+    });
+  }
+
+  window.phoneSend=function(){
+    var f=getF()||{rel:'friend',name:'',g:'m'},u=username,v=visIdx(),ans=currentQ.ans;
+    var b=$('ph-send');if(b){b.disabled=true;b.textContent='CALL IN PROGRESS...'}
+    /* 30 second call clock */
+    var left=30,clk=$('ph-clk');if(clk)clk.textContent='\u23F1 CALL TIME: 30';
+    clearInterval(phIv);
+    phIv=setInterval(function(){var c=$('ph-clk');if(!c){clearInterval(phIv);return}left=Math.max(0,left-1);c.textContent='\u23F1 CALL TIME: '+left;if(left<=0)clearInterval(phIv)},1000);
+    /* what the friend will say: certain / unsure / confused / no idea */
+    var wrong=Math.random()<Math.min(.45,.06+eff()*.02)&&v.length>1,
+        say=wrong?pick(v.filter(function(i){return i!==ans})):ans,L='ABCD'[say],o=currentQ.opts[say],
+        alt='ABCD'[pick(v.filter(function(i){return i!==say}))||say],r=Math.random(),tl=tail(f),txt;
+    window._fc=r>.9;
+    if(window._fc)txt=pick(['Oh no, '+u+', I honestly have no idea about this one. I am so sorry!','Hmm... I really do not know this. Sorry '+u+', this is out of my league.','Wow, tough one. I am completely lost, I cannot give you a safe answer.']);
+    else if(!wrong&&r<.6)txt='Hi '+u+'! In my opinion, option '+L+', '+o+', is the right answer. I am quite sure! '+tl;
+    else if(r<.8)txt='Hi '+u+'. Hmm, I am not fully sure, but I feel option '+L+' might be the right one. '+tl;
+    else txt='Hi '+u+'... honestly this one is tough. It could be '+L+' or maybe '+alt+'. I would go with '+L+', but do not blame me if I am wrong!';
+    /* guest speaks first: greets the person, reads the question and the options */
+    var gt='Hi '+addr(f)+'! It is '+u+'. Here is my question. '+currentQ.q+' '+v.map(function(i){return 'Option '+'ABCD'[i]+', '+currentQ.opts[i]+'.'}).join(' ');
+    speakAs('guest',gt,function(){
+      clearInterval(phIv);
+      var fin=txt;
+      if(left<=0&&!window._fc){window._fc=true;fin='Oh no '+u+', I did not catch all of it, and the time is up! I am so sorry!'}
+      var e=$('ph-say');if(e)e.innerText='"'+fin+'"';
+      speakAs('friend',fin,function(){
+        var bb=$('ph-send');
+        if(bb){bb.disabled=false;bb.className='danger';bb.innerText='HANG UP & CONTINUE';bb.onclick=function(){window.hangUp()}}
+      });
+    });
+  };
+
+  var _hu=window.hangUp;
+  window.hangUp=function(){clearInterval(phIv);return _hu.apply(this,arguments)};
+})();
+</script>
 </body>
 </html>

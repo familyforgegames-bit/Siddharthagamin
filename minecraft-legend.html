@@ -3428,7 +3428,7 @@ setInterval(function(){
       var on = !!(box && box.classList.contains('on'));
 
       /* ---- 1. wall TV mirrors the show panel (photos, mini games, facts, break ads) ---- */
-      if(on){
+    if(on && !window.__mcBreak){
         var src = box.querySelector('canvas');
         if(src && src.width > 20 && src.height > 20){
           var g = cvs.getContext('2d');
@@ -3459,6 +3459,79 @@ setInterval(function(){
       cam.lookAt(look);
     };
   }, 300);
+})();
+</script>
+  <style id="mc-social-css">
+#mc-social{display:none;position:absolute;inset:0;z-index:28;border-radius:13px;overflow:hidden;background:#05080f}
+#mc-social.on{display:block;animation:mcShowIn .35s ease-out}
+#mc-social canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+</style>
+<script id="mc-social-js">
+(function(){
+if(window.__mcSocialPanel)return;window.__mcSocialPanel=1;
+
+/* Leave empty to hide the support row. Use a PayPal.Me link, never your email or a sign-in link. */
+var PAYPAL='';
+
+var ROWS=[
+ ['YOUTUBE','@SiddharthaGamin-f8h','#ff3b3b'],
+ ['KICK','kick.com/siddharthagamin','#53fc18'],
+ ['TIKTOK','@familyforge22','#4ad8ff'],
+ ['INSTAGRAM','@lionforge1558','#ff4ad8'],
+ ['FACEBOOK','DKLionelMjn','#4a8cff']
+];
+if(PAYPAL)ROWS.push(['SUPPORT',PAYPAL,'#ffb703']);
+
+var F="'Press Start 2P',monospace",box=null,cv=null,raf=0,on=0;
+
+function fit(g,s,px,maxW){g.font=px+'px '+F;while(px>7&&g.measureText(s).width>maxW){px--;g.font=px+'px '+F}return px}
+function txt(g,s,x,y,px,col,al){g.textAlign=al||'center';g.textBaseline='middle';g.font=px+'px '+F;g.fillStyle='#000';g.fillText(s,x+1,y+1);g.fillStyle=col;g.fillText(s,x,y)}
+
+function build(){
+ if(box)return;
+ var tv=document.querySelector('#view-game .tv-screen-display');if(!tv)return;
+ box=document.createElement('div');box.id='mc-social';
+ cv=document.createElement('canvas');box.appendChild(cv);tv.appendChild(box);
+}
+
+function draw(ts){
+ if(!on){raf=0;return}
+ raf=requestAnimationFrame(draw);
+ var r=Math.min(window.devicePixelRatio||1,1.5),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);
+ if(w<20||h<20)return;
+ if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+ var g=cv.getContext('2d'),t=ts/1000,n=ROWS.length;
+ var gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#0b2a5e');gr.addColorStop(1,'#050a18');
+ g.fillStyle=gr;g.fillRect(0,0,w,h);
+
+ var tp=fit(g,'FOLLOW THE FORGE SQUAD',Math.max(10,Math.min(h*.075,w*.045)),w*.92);
+ txt(g,'FOLLOW THE FORGE SQUAD',w/2,h*.085,tp,'#ffb703');
+
+ var top=h*.16,rowH=h*.82/n,hi=Math.floor(t/2.5)%n,i,y,c;
+ for(i=0;i<n;i++){
+  y=top+i*rowH;c=ROWS[i][2];
+  g.fillStyle=i===hi?'rgba(255,255,255,.16)':'rgba(255,255,255,.05)';
+  g.fillRect(w*.04,y+rowH*.08,w*.92,rowH*.84);
+  g.fillStyle=c;g.fillRect(w*.04,y+rowH*.08,Math.max(4,w*.012),rowH*.84);
+  if(i===hi){g.strokeStyle=c;g.lineWidth=2;g.strokeRect(w*.04,y+rowH*.08,w*.92,rowH*.84)}
+  var np=fit(g,ROWS[i][0],Math.min(rowH*.34,w*.04),w*.28);
+  txt(g,ROWS[i][0],w*.075,y+rowH/2,np,c,'left');
+  var hp=fit(g,ROWS[i][1],Math.min(rowH*.34,w*.04),w*.56);
+  txt(g,ROWS[i][1],w*.95,y+rowH/2,hp,'#fff','right');
+ }
+}
+
+function show(){build();if(!box)return;on=1;window.__mcBreak=1;box.classList.add('on');if(!raf)raf=requestAnimationFrame(draw)}
+function hide(){on=0;window.__mcBreak=0;if(box)box.classList.remove('on')}
+
+/* hook into break start/stop */
+var oAd=window.mcAd;
+window.mcAd=function(v){var r;if(typeof oAd==='function'){try{r=oAd.apply(this,arguments)}catch(e){}}if(v)show();else hide();return r};
+['loadNextQuestion','resetGameState','toMenu','beginGame','walkAway','levelUp'].forEach(function(n){
+ var o=window[n];if(typeof o==='function')window[n]=function(){hide();return o.apply(this,arguments)};
+});
+var oT=window.mcShowTest;window.mcShowTest=function(m){if(typeof oT==='function')oT.apply(this,arguments);if(m==='break')show();else hide()};
+var oS=window.mcShowStop;window.mcShowStop=function(){hide();if(typeof oS==='function')return oS.apply(this,arguments)};
 })();
 </script>
 </body>

@@ -599,7 +599,7 @@ html.mcl-bar #mc-lad{display:block;flex:none;align-self:stretch;width:100%;margi
    /* intro / speech captions: bottom of the screen, full width, never over the faces */
    +'html body #mc-cap{position:fixed!important;left:3%!important;right:3%!important;bottom:2%!important;top:auto!important;transform:none!important;width:auto!important;max-width:none!important;z-index:60!important;font-size:clamp(16px,3.6vw,26px)!important;line-height:1.25!important;padding:10px 14px!important;border-radius:12px!important}'
    /* break box (follow / subscribe): bottom of the stage instead of the centre */
-   +'html body #mc-breakbar.on{top:auto!important;bottom:3%!important;transform:none!important}'
+   +'html body #mc-breakbar,html body #mc-breakbar.on{display:none!important}'
    /* YES / LET ME CHANGE buttons stay low too */
    +'html body #mc-fa{bottom:2%!important}';
   function add(){

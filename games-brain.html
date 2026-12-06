@@ -789,7 +789,7 @@ IMPL.snakes={start:sStart,apply:sApply,ai:sAI,ex:sEx};
 IMPL.ludo={start:lStart,apply:lApply,ai:lAI,ex:lEx};
 
 /* ===== UPGRADE: Ludo + Snakes & Ladders (paste right before the line  NET.init();  ) ===== */
-GM.snakes.o={th:'jungle',fin:'exact',snk:'all',six:1};
+GM.snakes.o={th:'jungle',fin:'exact',snk:'all',six:1,cmb:1,cut:1,cont:1};
 GM.ludo.o={th:'neon',n6:1,safe:1,six:1,cap:1,win:4};
 
 /* ---------- portal: extra options ---------- */
@@ -798,7 +798,10 @@ renderPortal=function(){_rp();if(!P||!['snakes','ludo'].includes(P.g))return;con
  if(P.g==='snakes')h=seg('Board theme',[['jungle','🌴 Jungle'],['candy','🍬 Candy'],['night','🌙 Night']],o.th,'o.th')
   +seg('Reaching square 100',[['exact','Exact roll needed'],['bounce','Bounce back']],o.fin,'o.fin')
   +seg('Snakes',[['all','All 10'],['half','Fewer (5)'],['none','None']],o.snk,'o.snk')
-  +seg('Rolling a 6',[[1,'Roll again'],[0,'No bonus']],o.six,'o.six');
+  +seg('Rolling a 6',[[1,'Roll again'],[0,'No bonus']],o.six,'o.six')
+  +seg('Bonus rolls (6 then 3)',[[1,'Choose: move 6 now or combine to 9'],[0,'Always move each roll']],o.cmb,'o.cmb')
+  +seg('Landing on an opponent',[[1,'Cut them to start + bonus roll'],[0,'Nothing happens']],o.cut,'o.cut')
+  +seg('When someone reaches 100',[[1,'Keep playing for 2nd, 3rd, 4th'],[0,'End the game']],o.cont,'o.cont');
  else h=seg('Board theme',[['neon','🌌 Neon'],['classic','🎯 Classic'],['pastel','🌸 Pastel']],o.th,'o.th')
   +seg('Leaving the yard',[[1,'Need a 6'],[0,'Any roll']],o.n6,'o.n6')
   +seg('Rolling a 6',[[1,'Roll again'],[0,'No bonus']],o.six,'o.six')
@@ -903,6 +906,63 @@ function lEx(){return S.seats.map((_,i)=>LP.filter(p=>p.s===i&&p.rel===56).lengt
 IMPL.ludo.ex=lEx;
 const _l0=IMPL.ludo.start;
 IMPL.ludo.start=function(){const T=LT[S.o.th]||LT.neon;LCOL.splice(0,4,...T.pw);LSAFE.length=0;LSAFE.push(...(S.o.safe===0?LS:LSAFE0));_l0();FRAME(T.fr);scene.background.setHex(S.o.th==='pastel'?0x1a1424:0x070a12)};
+
+/* ===== Snakes & Ladders v2: ranks, cut + bonus, combine rolls ===== */
+function humanRoll(){if(!canAct())return;if(S.g==='ludo'&&ph!=='roll')return;if(S.g==='snakes'&&S._ch)return;play({r:1+Math.floor(Math.random()*6)})}
+function sUI(on){const o=$('schoice');if(o)o.remove();if(!on||!S||!isMine(S.turn))return;const d=document.createElement('span');d.id='schoice';d.style.cssText='display:flex;gap:6px;flex-wrap:wrap;width:100%';d.innerHTML=`<button class="b on" onclick="sPick('move')">➡ Move ${S._pend} now</button><button class="b" onclick="sPick('hold')">🔗 Hold ${S._pend} &amp; combine with next roll</button>`;$('acts').prepend(d)}
+function sPick(c){if(S&&S._ch&&canAct())play({c})}
+function sApply(m){
+ if(over||!S)return;const s=S.turn,O=S.o;
+ if(m.c){if(!S._ch)return;S._ch=false;sUI(false);
+  if(m.c==='move'){const d=S._pend;S._pend=0;busy=true;return sMove(s,d,6)}
+  S._m=`${pn(s)} holds ${S._pend} – roll again`;hud(S._m+' (total will be added)');return free()}
+ if(m.r==null||S._ch)return;busy=true;const r=m.r;rolls[s]++;
+ diceRoll(SD,r,()=>{
+  if(r===6&&O.cmb!==0&&O.six!==0){S._pend+=6;S._ch=true;hud(`${pn(s)} rolled 6 – move ${S._pend} now, or hold and combine with the next roll?`);sUI(true);return free()}
+  const d=S._pend+r;S._pend=0;sMove(s,d,r)});
+}
+function sMove(s,d,r){
+ let to=SP[s]+d,back=false;S._m=`${pn(s)} moves ${d}`;
+ if(to>100){if(S.o.fin==='bounce')back=true;else{S._m=`${pn(s)} needs the exact number (${d} is too many)`;return sEnd(s,r)}}
+ const steps=[];
+ if(!back){for(let q=SP[s]+1;q<=to;q++)steps.push(q)}
+ else{for(let q=SP[s]+1;q<=100;q++)steps.push(q);for(let q=99;q>=200-to;q--)steps.push(q);S._m+=' – bounces back from 100!'}
+ const go=()=>{if(!steps.length)return sLand(s,r);const q=steps.shift();mv3(SM[s],sqp(q,s),d>8?130:190,.35,()=>{SP[s]=q;snd(300+q*3,.06,'triangle',.08);go()})};go();
+}
+function sLand(s,r){
+ const p=SP[s],up=SL_L[p]!=null,t2=up?SL_L[p]:SNK()[p];
+ if(t2==null)return sCut(s,r);
+ S._m+=up?' – climbs a ladder! 🪜':' – bitten by a snake! 🐍';hud(S._m);snd(up?700:160,.5,'sawtooth',.1,up?1200:60);
+ mv3(SM[s],sqp(t2,s),up?1000:900,up?.8:0,()=>{SP[s]=t2;sCut(s,r)});
+}
+function sCut(s,r){
+ const p=SP[s];let n=0;
+ if(S.o.cut!==0&&p>0&&p<100)SP.forEach((q,i)=>{if(i!==s&&q===p&&!S._done.includes(i)){SP[i]=0;n++;mv3(SM[i],sqp(0,i),700,1.4,()=>{})}});
+ if(n){S._bonus=true;S._m+=` – cuts ${n} pawn${n>1?'s':''} back to start! ✂️ Bonus roll`;hud(S._m);snd(150,.3,'sawtooth',.14,50)}
+ later(n?800:0,()=>sEnd(s,r));
+}
+function sEnd(s,r){
+ const O=S.o,D=S._done,n=S.seats.length,adv=()=>{do{S.turn=(S.turn+1)%n}while(D.includes(S.turn))};
+ if(SP[s]===100&&!D.includes(s)){
+  D.push(s);boom(SM[s].position.clone());
+  const left=[...Array(n).keys()].filter(i=>!D.includes(i)),P_=['1st','2nd','3rd','4th'];
+  if(O.cont===0||left.length<=1||left.every(i=>S.seats[i].kind==='ai')){
+   const ord=D.concat(left.sort((a,b)=>SP[b]-SP[a]));
+   finish(ord[0],O.cont===0?`${pn(s)} reaches square 100!`:'Final: '+ord.map((i,k)=>P_[k]+' '+pn(i)).join(' · '),rolls[ord[0]]);return}
+  toast(`${pn(s)} finished ${P_[D.length-1]}! Game goes on for the other places`);
+  S._bonus=false;adv();cards();hud(`${pn(s)} finished ${P_[D.length-1]} · ${pn(S.turn)} to roll`);free();return}
+ const ex=(r===6&&O.six!==0)||S._bonus;S._bonus=false;
+ if(ex)S._m+=' – rolls again';else adv();
+ cards();hud(`${S._m||''} · ${pn(S.turn)} to roll`);free();
+}
+function sAI(){
+ if(S._ch){const t=SP[S.turn]+S._pend,bad=SNK()[t]!=null||(t>100&&S.o.fin!=='bounce');play({c:bad&&S.diff>1?'hold':'move'});return}
+ play({r:1+Math.floor(Math.random()*6)});
+}
+function sEx(){const M=['🥇','🥈','🥉','4️⃣'];return SP.map((v,i)=>S._done.includes(i)?M[S._done.indexOf(i)]:'📍'+v)}
+IMPL.snakes.ai=sAI;IMPL.snakes.ex=sEx;IMPL.snakes.apply=sApply;
+const _s1=IMPL.snakes.start;
+IMPL.snakes.start=function(){S._done=[];S._pend=0;S._ch=false;S._bonus=false;_s1()};
 
 NET.init();
 setTab('new');

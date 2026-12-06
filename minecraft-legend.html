@@ -3794,5 +3794,264 @@ if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBr
   window.hangUp=function(){clearInterval(phIv);return _hu.apply(this,arguments)};
 })();
 </script>
+  <!-- =====================================================================
+  PHONE A FRIEND v2 PATCH
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the existing "PHONE A FRIEND ADD-ON" script (it must be the very last script).
+  live.html needs no change.
+===================================================================== -->
+<script id="ff-phone-v2-js">
+(function(){
+  if(window.__ffPhone2)return;window.__ffPhone2=1;
+  var $=function(i){return document.getElementById(i)};
+  var HOST='Siddhartha';
+  var phIv=0,ended=false;
+
+  /* ---------- helpers ---------- */
+  function getF(){var p=((stats[username]||{}).profile)||{};return p.friend||null}
+  function prof(){return ((stats[username]||{}).profile)||{}}
+  function relW(f){return f.rel==='other'?(f.custom||'friend').toLowerCase():f.rel}
+  /* how the host / guest names the friend: Uncle Peter, Auntie Ema ... */
+  function hName(f){
+    var n=f.name||'';
+    if(/^(uncle|auntie|aunt|teacher)\b/i.test(n))return n;
+    if(f.rel==='uncle')return 'Uncle '+n;
+    if(f.rel==='auntie')return 'Auntie '+n;
+    if(f.rel==='teacher')return 'Teacher '+n;
+    return n;
+  }
+  /* what the PLAYER calls the friend (random pet name each call) */
+  function addrList(f){
+    var n=f.name;
+    switch(f.rel){
+      case 'wife':return ['honey','darling','baby','sweetheart','my love'];
+      case 'husband':return ['honey','darling','babe','sweetheart','my love'];
+      case 'son':return ['son','champ','buddy',n];
+      case 'daughter':return ['sweetie','princess','my dear',n];
+      case 'father':return ['Dad','Papa'];
+      case 'mother':return ['Mom','Mama'];
+      case 'uncle':case 'auntie':case 'teacher':return [hName(f)];
+      case 'brother':return ['bro','brother','dude','man'];
+      case 'sister':return ['sis','sister',n];
+      case 'friend':return f.g==='f'?['my friend','girl','bestie',n]:['bro','dude','buddy','mate','my friend',n];
+      default:return [n||'my friend'];
+    }
+  }
+  /* what the FRIEND calls the player */
+  function callList(f){
+    var pm=prof().g!=='f',u=username;
+    switch(f.rel){
+      case 'wife':case 'husband':return ['honey','darling','my love',u];
+      case 'son':case 'daughter':return [pm?'Dad':'Mom'];
+      case 'father':case 'mother':return [u,'my child',pm?'my son':'my daughter'];
+      case 'uncle':case 'auntie':return [u,'my dear',pm?'my dear nephew':'my dear niece'];
+      case 'brother':return ['bro','dude',u];
+      case 'sister':return [pm?'bro':'sis',u];
+      case 'friend':return pm?['bro','dude','buddy',u]:['my friend','girl',u];
+      default:return [u];
+    }
+  }
+  var TAIL={wife:'Good luck, my dear!',husband:'Good luck, my dear!',son:'You can do it!',daughter:'You can do it!',father:'Good luck, my child!',mother:'Good luck, my child!',uncle:'Good luck, champ!',auntie:'Good luck, champ!',brother:'You can do it, brother!',sister:'You can do it, sister!',friend:'You can do it, buddy!',teacher:'I believe in you!'};
+
+  /* ---------- game context: level, money, tension ---------- */
+  function ctx(){
+    var i=currentQuestionIdx,lv=level,sk=prize(i),bk=i>0?prize(i-1):0,sf=guaranteedWinnings(i),rk=Math.max(0,bk-sf);
+    var t=i>=14?4:i>=10?3:i>=5?2:i>=2?1:0;if(lv>1&&t<3)t++;
+    return {i:i,n:i+1,lv:lv,t:t,stake:fmt(sk),bank:fmt(bk),safe:fmt(sf),risk:fmt(rk),rk:rk,hasSafe:sf>0,near:i%5===4,u:username};
+  }
+  function F(s,c,x){x=x||{};return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:(k in c?c[k]:m)})}
+
+  /* ---------- HOST: intro to the friend (tension based, always says 30 seconds) ---------- */
+  var OPEN=['Hello {name}, this is Siddhartha from Who Wants to Be a Minecraft Legend!','Hi {name}! Siddhartha here, live from the Minecraft Legend studio!','Hello {name}! I am Siddhartha, the host of Who Wants to Be a Minecraft Legend, and you are on the air!'];
+  var ST=[
+    ['{u} is just warming up on question {n}, playing for {stake}, and doing really well.','{u} has only just started the climb. It is question {n}, worth {stake}.'],
+    ['{u} is on question {n} for {stake}, and the game is starting to heat up.','Things are warming up here! {u} is playing for {stake} on question {n}.'],
+    ['{u} has already passed a safety net and is playing for {stake} on question {n}. The pressure is on!','{u} is doing brilliantly, {bank} already banked, and now playing for {stake}.'],
+    ['This is getting serious! {u} is playing for {stake}, and the studio is completely silent.','{u} has climbed all the way to {stake}! The tension in this studio is unbelievable.'],
+    ['This is the big one! {u} is playing for one million dollars, and the whole studio is holding its breath.','One million dollars is on the line, {name}! {u} has come this far, and the final question of the level is here.']
+  ];
+  var ASK=['{u} would like to use Phone a Friend, and you will have thirty seconds to answer.','{u} needs your help, and you will have exactly thirty seconds to answer. The clock starts as soon as the question has been read.','Now listen carefully: you will have thirty seconds to answer, and the clock starts when {u} finishes reading the question.'];
+  var END=['Here we go!','Are you ready? Here we go!','Good luck, {name}! Here we go!'];
+  function hostIntro(f,c){
+    var x={name:hName(f)},s=[pick(OPEN),pick(ST[c.t])];
+    if(c.lv>1&&c.t>=2)s.push('And this is already Level {lv}!');
+    if(c.near)s.push(pick(['A correct answer here locks in the next safety net!','This question leads to the next safety net, so everything counts!']));
+    else if(c.hasSafe&&c.rk===0)s.push('{u} already has {safe} locked in, so nothing can be lost on this one.');
+    else if(c.rk>0&&c.t>=2)s.push(pick(['A wrong answer would cost {u} {risk}.','If this goes wrong, {u} falls back and loses {risk}.']));
+    s.push(pick(ASK));s.push(pick(END));
+    return F(s.join(' '),c,x);
+  }
+  /* FRIEND: reply when the host finishes */
+  var AFT=[
+    ['Oh, hello {H}! Of course, {u} is doing great. I will do my best to help.','Hello {H}! A quiz show? How exciting! Okay, I am ready.','Oh hi {H}! Sure, I am listening. Go ahead.'],
+    ['Oh hello {H}! Question {n} already? Good. I am ready to help.','Hi {H}! That sounds exciting. Okay, I am listening.'],
+    ['Wow, {H}, {bank} already? That is amazing! Okay, I am ready, I will try my best.','Oh my, {u} is doing so well! Okay {H}, I am listening carefully.'],
+    ['Oh my goodness, {stake}?! My hands are shaking! Okay, okay, I will do my best.','Hello {H}! {stake}? No pressure at all, right? Okay, I am listening.'],
+    ['One million dollars?! Oh my goodness! Please, I am listening, give me the question!','Oh my, a million?! Okay. Breathe. I am ready, go ahead.']
+  ];
+
+  /* ---------- 1. start of the call ---------- */
+  var _up=window.usePhone;
+  window.usePhone=function(){
+    var b=$('ll-phone');
+    if(b.classList.contains('used')||!currentQ||qLocked||OV.classList.contains('on'))return;
+    if(!allRev()){toast('Wait until all options are read!');return}
+    if(!getF())return _up.apply(this,arguments);          /* original asks who to call, then calls us again */
+    if(!llOk('ll-phone'))return;
+    ended=false;window.__ph={};window._fc=false;
+    var f=getF(),c=ctx(),rel=relW(f),u=username;
+    var who=/^(uncle|auntie|teacher)$/.test(f.rel)?u+"'s "+hName(f):u+"'s "+rel+', '+hName(f);
+    var GL=[
+      ['Just to be safe, let me phone a friend. I will call my {rel}.','Let me use a lifeline early and call my {rel}.'],
+      ['This one is tricky. Let me phone a friend. I will call my {rel}.','I think my {rel} can help here. Let me make a call.'],
+      ['This is a big question, so I will call my {rel}, {fn}. I need a second opinion.','With {stake} at stake, I want my {rel} on the line.'],
+      ['I cannot afford a mistake with {stake}. I am calling my {rel}, {fn}.','My heart is racing. Please, let me call my {rel}.'],
+      ['It is a million dollars! I need my {rel}. Please call {fn}.','This is for everything. I am phoning my {rel}, {fn}, right now.']
+    ];
+    var HL=c.t>=3?['Dear computer, quickly, please call {who}. Every second counts!','The tension is incredible! Dear computer, please connect us to {who}.']
+                  :['Dear computer, please call {who}.','Of course! Dear computer, please dial {who}.','Let us make the call. Dear computer, please connect us to {who}.'];
+    chain([
+      ['guest',F(pick(GL[c.t]),c,{rel:rel,fn:hName(f)})],
+      ['host',F(pick(HL),c,{who:who})]
+    ],function(){
+      showOv('<h2>\uD83D\uDCDE CALLING '+esc(hName(f).toUpperCase())+'...</h2><div class="ring">\uD83D\uDCDE</div><p>Ring... ring...</p>');
+      var n=0,rg=setInterval(function(){playBeep(480,'sine',.25);if(++n>=3){clearInterval(rg);connect(f)}},800);
+    });
+  };
+
+  /* ---------- 2. connected: friend says hello, host explains, friend is ready ---------- */
+  function connect(f){
+    var v=visIdx(),c=ctx();
+    window._phq=currentQ.q+'  '+v.map(function(i){return 'ABCD'[i]+': '+currentQ.opts[i]}).join('  ');
+    showOv('<h2>\uD83D\uDCDE '+esc(hName(f).toUpperCase())+' ('+esc(relW(f).toUpperCase())+')</h2>'
+      +'<div class="say" id="ph-say">"..."</div>'
+      +'<div class="phq"><b>'+esc(currentQ.q)+'</b><br>'+v.map(function(i){return 'ABCD'[i]+': '+esc(currentQ.opts[i])}).join('<br>')+'</div>'
+      +'<div class="callclk" id="ph-clk">\u23F1 30 SECONDS - STARTS AFTER THE QUESTION</div>'
+      +'<button id="ph-send" disabled>CONNECTING...</button>'
+      +'<button class="ghost" onclick="askReal()">ASK A REAL PERSON (WhatsApp / copy)</button>');
+    var hello=pick(['Hello?','Hello, who is this?','Hello? Yes, speaking!']);
+    var intro=hostIntro(f,c);
+    var after=F(pick(AFT[c.t]),c,{H:HOST});
+    var say=function(t){var e=$('ph-say');if(e)e.innerText='"'+t+'"'};
+    say(hello);
+    chain([['friend',hello],['host',intro],['friend',after]],function(){
+      var b=$('ph-send');if(!b)return;
+      say(after);b.disabled=false;b.textContent='ASK MY '+relW(f).toUpperCase()+' \u25B6';b.onclick=function(){window.phoneSend()};
+    });
+  }
+
+  /* ---------- 3. the question + the 30 second answer clock ---------- */
+  function friendAnswer(f,c,md,L,o,alt){
+    var x={call:pick(callList(f)),L:L,o:o,alt:alt};
+    var nerv=(c.t>=3&&Math.random()<.5)?F(pick(['Oh my, {stake}! No pressure, right?','My heart is pounding!','Okay, deep breath.']),c,x)+' ':'';
+    var relTail=TAIL[f.rel]||'Good luck!',
+        tierTail=['Go get it!','You are doing great!','You have come so far, trust yourself!','With {stake} on the line, trust yourself too!','Good luck with the million!'][c.t],
+        tail=Math.random()<.5?relTail:F(tierTail,c,x);
+    if(md==='n')return F(pick(['Oh no, {call}, I honestly have no idea about this one. I am so sorry!','Hmm... I really do not know this. Sorry {call}, this is out of my league.','Wow, tough one. I am completely lost, {call}, I cannot give you a safe answer.']),c,x);
+    if(md==='s')return nerv+F(pick(['{call}! In my opinion, option {L}, {o}, is the right answer. I am quite sure!','Oh, I know this one! It is option {L}, {o}. I am quite sure!','Listen {call}, it is option {L}, {o}. I am quite sure about it.']),c,x)+' '+tail;
+    if(md==='u')return nerv+F(pick(['Hmm, {call}, I am not fully sure, but I feel option {L} might be the right one.','Let me think... I am not fully sure, but my feeling says option {L}, {o}.']),c,x)+' '+tail;
+    return nerv+F(pick(['Honestly {call}, this one is tough. It could be {L} or maybe {alt}. I would go with {L}, but do not blame me if I am wrong!','Hmm, {call}, I am torn. It could be {L} or maybe {alt}. I will go with {L}, but please do not blame me!']),c,x);
+  }
+
+  window.phoneSend=function(){
+    var f=getF()||{rel:'friend',name:'',g:'m'},c=ctx(),u=username,v=visIdx(),ans=currentQ.ans;
+    ended=false;clearInterval(phIv);
+    var b=$('ph-send');if(b){b.disabled=true;b.textContent='READING THE QUESTION...'}
+    var clk=$('ph-clk');if(clk)clk.textContent='\u23F8 CLOCK STARTS AFTER THE QUESTION';
+    /* decide what the friend will say (more nervous when the stakes are high) */
+    var wrong=Math.random()<Math.min(.45,.06+eff()*.02)&&v.length>1,
+        say=wrong?pick(v.filter(function(i){return i!==ans})):ans,
+        L='ABCD'[say],o=currentQ.opts[say],alt='ABCD'[pick(v.filter(function(i){return i!==say}))||say],
+        r=Math.min(.999,Math.random()+c.t*.015),md;
+    if(r>.9)md='n';else if(!wrong&&r<.6)md='s';else if(r<.8)md='u';else md='d';
+    window._fc=(md==='n');window.__ph={md:md,fl:L};
+    var ftxt=friendAnswer(f,c,md,L,o,alt);
+    /* guest reads the question: pet name + stakes + FAST voice */
+    var a=pick(addrList(f)),eld=/^(uncle|auntie|father|mother|teacher)$/.test(f.rel),hi=pick(eld?['Hello','Hi']:['Hi','Hey']);
+    var TP=['Quick question for you!','I need a quick hand!','It is for {stake}, I really need your help!','Please help me, {stake} is on the line, and we only have thirty seconds!','This is for one million dollars! Listen carefully, please!'];
+    var gt=hi+' '+a+'! It is '+u+'. '+F(TP[c.t],c)+' '+currentQ.q+' '+v.map(function(i){return 'Option '+'ABCD'[i]+', '+currentQ.opts[i]+'.'}).join(' ');
+    window.__phFast=1;
+    try{speakAs('guest',gt,startCall)}finally{window.__phFast=0}
+
+    /* the 30 seconds start ONLY after the guest has finished reading */
+    function startCall(){
+      if(ended||!$('ph-clk'))return;
+      var left=30,e=$('ph-clk');
+      e.textContent='\u23F1 CALL TIME: 30';playBeep(880,'square',.15);
+      phIv=setInterval(function(){
+        var k=$('ph-clk');if(!k){clearInterval(phIv);return}
+        left=Math.max(0,left-1);k.textContent='\u23F1 CALL TIME: '+left;
+        if(left<=7)playBeep(660,'square',.05);
+        if(left<=0){clearInterval(phIv);cut()}
+      },1000);
+      var bb=$('ph-send');if(bb)bb.textContent='FRIEND IS ANSWERING...';
+      var think=600+Math.random()*(800+c.t*1100);                 /* higher stakes = more thinking */
+      setTimeout(function(){
+        if(ended)return;
+        var s=$('ph-say');if(s)s.innerText='"'+ftxt+'"';
+        speakAs('friend',ftxt,function(){
+          if(ended)return;
+          clearInterval(phIv);
+          var k=$('ph-clk');if(k)k.textContent='\u23F1 ANSWERED WITH '+left+' SECONDS LEFT';
+          var b2=$('ph-send');
+          if(b2){b2.disabled=false;b2.className='danger';b2.innerText='HANG UP & CONTINUE';b2.onclick=function(){window.hangUp()}}
+        });
+      },think);
+    }
+  };
+
+  /* 30 seconds are over: cut the line */
+  function cut(){
+    if(ended)return;ended=true;
+    try{stopSpeech()}catch(e){}
+    window.__ph=window.__ph||{};window.__ph.md='n';window.__ph.cut=1;window._fc=true;
+    var e=$('ph-say');if(e)e.innerText='\uD83D\uDCF5 TIME IS UP - THE CALL HAS ENDED';
+    var k=$('ph-clk');if(k)k.textContent='\u23F1 CALL TIME: 0';
+    var b=$('ph-send');if(b){b.disabled=true;b.textContent='CALL ENDED'}
+    playBeep(300,'square',.4);setTimeout(function(){playBeep(300,'square',.4)},500);
+    setTimeout(function(){window.hangUp()},1300);
+  }
+
+  /* ---------- 4. hang up: host thanks the friend in a way that fits the moment ---------- */
+  function thanks(){
+    var f=getF()||{rel:'friend',name:''},c=ctx(),P=window.__ph||{},x={name:hName(f)};
+    if(P.cut)return F(pick(['Time is up! Thank you {name}, we have to end the call here.','That is thirty seconds, the line is closed! Thank you {name} for trying.']),c,x);
+    var T=[
+      ['Thanks {name}! Nice and easy, that was a quick call.','Thank you {name}, and goodbye!'],
+      ['Thank you {name}, that was helpful! Goodbye!','Great call, thanks {name}!'],
+      ['Thank you {name}! {u} has {bank} banked, so every word counts. Goodbye!','Thanks {name}, that was a big help with {stake} on the line!'],
+      ['Thank you {name}! I could hear the nerves in that call. {u}, over to you!','Thanks {name}! {stake} is riding on this, so {u} has to decide very carefully now.'],
+      ['Thank you {name}! One million dollars, and the line goes quiet. {u}, the final decision is yours!','Thanks {name}! That was a call worth a million dollars. {u}, the decision is yours now!']
+    ];
+    return F(pick(T[c.t]),c,x);
+  }
+  var _hu=window.hangUp;
+  window.hangUp=function(){
+    clearInterval(phIv);ended=true;
+    try{  /* give the older hangUp a clean line to read, so its guest lines still match the friend's confidence */
+      var e=$('ph-say'),P=window.__ph;
+      if(e&&P)e.innerText=P.md==='s'?'quite sure option '+P.fl:P.md==='u'?'not fully sure option '+P.fl:P.md==='d'?'could be '+P.fl:'no idea';
+    }catch(x){}
+    window.__phThanks=1;
+    try{return _hu.apply(this,arguments)}finally{window.__phThanks=0}
+  };
+  var _sth=window.speakTextHuman;
+  window.speakTextHuman=function(t){
+    var a=Array.prototype.slice.call(arguments);
+    if(window.__phThanks&&/^(Thanks to your friend for the help!|Great call! Thank you to your friend\.)$/.test(t)){a[0]=thanks();window.__phThanks=0}
+    return _sth.apply(this,a);
+  };
+
+  /* ---------- 5. guest reads the question faster during the call ---------- */
+  if(window.speechSynthesis){
+    var _sp=speechSynthesis.speak;
+    speechSynthesis.speak=function(u){
+      if(window.__phFast){try{u.rate=Math.min(2,(u.rate||1)*1.4)}catch(e){}}
+      return _sp.call(speechSynthesis,u);
+    };
+  }
+})();
+</script>
+
 </body>
 </html>

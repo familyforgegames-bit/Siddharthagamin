@@ -3181,5 +3181,207 @@ const _pf=window.playFanfare;window.playFanfare=function(){if(dim)lightsOn();ret
   };
 })();
 </script>
+  <!-- =====================================================================
+  MC SHOW ADD-ON  (paste this WHOLE block in minecraft-legend.html,
+  right before the final </body>, AFTER all the other scripts).
+
+  What it does
+  - After an answer is revealed, the question/answers box is covered by a "show screen".
+  - CHIT-CHAT: rotating visuals (photo slideshow, auto-played mini games, word
+    scramble, pixel-art builder, fun facts) + live subtitles of what host/guest say.
+  - BREAK / AD: same visuals on the box AND on the big 3D wall TV, with a rotating
+    "FOLLOW / SUBSCRIBE" lower-third.
+  - The next question automatically brings the normal box back.
+  live.html needs NO change: it loads minecraft-legend.html, so it gets this too.
+===================================================================== -->
+<style id="mc-show-css">
+#mc-show{display:none;position:absolute;inset:0;z-index:25;border-radius:13px;overflow:hidden;background:#05080f}
+#mc-show.on{display:block;animation:mcShowIn .35s ease-out}
+@keyframes mcShowIn{from{opacity:0;transform:scale(.97)}}
+#mc-show canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#mc-show .cap{display:none;position:absolute;left:3%;right:3%;bottom:4%;padding:8px 12px;background:rgba(0,0,0,.78);border:3px solid #ffb703;border-radius:10px;text-align:center;font:700 clamp(14px,2.6vh,26px)/1.25 Rajdhani,sans-serif;color:#fff}
+#mc-show .cap b{display:block;font:clamp(8px,1.3vh,12px) 'Press Start 2P',monospace;margin-bottom:4px}
+</style>
+<script id="mc-show-js">
+(function(){
+if(window.__mcShow)return;window.__mcShow=1;
+
+/* ---------- 1. YOUR PHOTOS (same folder as the game). Add / remove lines freely. ---------- */
+var PHOTOS=[
+ ['banner.jpg','Siddharthagamin - Familyforge'],
+ ['lionforge.jpg','Lionforge (Lio) - the Minecraft pro'],
+ ['luanforge.jpg','Luanforge - the little pro'],
+ ['fatherforge.jpg','Fatherforge - squad leader'],
+ ['motherforge.jpg','Motherforge - Hay Day queen'],
+ ['lionforge-closeup.jpg','Lio'],
+ ['luanforge-closeup.jpg','Luan'],
+ ['family-story.jpg','The Forge Squad']
+];
+var FACTS=["A full day in Minecraft lasts twenty real minutes.","Cats scare away creepers, so keep one close.","Endermen are hurt by water, and rain hurts them too.","A wolf becomes your pet when you feed it bones.","Phantoms appear when you do not sleep for a few nights.","Obsidian forms when water flows over a lava source.","Netherite does not burn when it falls in lava.","Camels can carry two players at once.","Sniffers dig up ancient seeds from the ground.","If lightning strikes a pig, it becomes a zombified piglin."];
+var WORDS=["CREEPER","DIAMOND","ENDERMAN","REDSTONE","OBSIDIAN","VILLAGER","SKELETON","PICKAXE","NETHER","PORTAL","ZOMBIE","EMERALD","BEACON","ELYTRA","AXOLOTL","TRIDENT","WARDEN","BLAZE","GHAST","PIGLIN","ANVIL","FURNACE","COMPASS","LANTERN"];
+var ARTS=[
+ {n:'CREEPER',rows:["GGGGGGGG","GKKGGKKG","GKKGGKKG","GGGKKGGG","GGKKKKGG","GGKKKKGG","GGKGGKGG","GGGGGGGG"],pal:{G:['#4caf3a','#3f9a30','#5cc447'],K:['#0a0a0a']}},
+ {n:'HEART',rows:[".RR..RR.","RWRRRRRR","RRRRRRRR","RRRRRRRR",".RRRRRR.","..RRRR..","...RR..."],pal:{R:['#e63946','#d12f3c','#f05560'],W:['#ffd0d4']}},
+ {n:'DIAMOND',rows:["..CCCC..",".CWWCCD.","CWCCCCCD","CCCCCCDD",".CCCCDD.","..CCDD..","...CD..."],pal:{C:['#4de8f0','#3fd6de'],W:['#e8ffff'],D:['#1fa3b0']}}
+];
+var BREAK_MSGS=['FOLLOW @familyforge22 ON TIKTOK','SUBSCRIBE TO SIDDHARTHAGAMIN ON YOUTUBE','LIKE  SHARE  COMMENT','LIVE DAILY AT 5 PM UAE TIME'];
+
+/* ---------- helpers ---------- */
+var F="'Press Start 2P',monospace";
+function rr(a){return a[Math.floor(Math.random()*a.length)]}
+function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function txt(g,s,x,y,px,col,al){g.font=px+'px '+F;g.textAlign=al||'center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(s,x+px*.08+1,y+px*.08+1);g.fillStyle=col;g.fillText(s,x,y)}
+function sky(g,W,H,a,b){var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,a);gr.addColorStop(1,b);g.fillStyle=gr;g.fillRect(0,0,W,H)}
+function world(g,W,H,fn){var k=Math.min(W/896,H/390);g.save();g.translate((W-896*k)/2,(H-390*k)/2);g.scale(k,k);g.beginPath();g.rect(0,0,896,390);g.clip();fn(g);g.restore()}
+function wrap(g,s,mw,px){g.font=px+'px '+F;var w=s.split(' '),L=[],c='';w.forEach(function(x){var t=c?c+' '+x:x;if(g.measureText(t).width>mw&&c){L.push(c);c=x}else c=t});if(c)L.push(c);return L}
+function scr(w){var s;do{s=shuf(w.split('')).join('')}while(s===w);return s}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+var IMG=[];PHOTOS.forEach(function(p){var im=new Image();im.onload=function(){IMG.push({im:im,c:p[1]})};im.src=p[0]});
+
+/* ---------- 2. SCENES ---------- */
+var S={on:0,mode:'chat',cur:'title',st:{},t:0,t0:0,d:10,n:0,bag:[],last:0,raf:0},box=null,cv=null,cap=null;
+var SC={
+title:{d:3.6,draw:function(g,W,H,t){sky(g,W,H,'#0b2a5e','#050a18');world(g,W,H,function(g){
+  for(var i=0;i<30;i++){g.fillStyle='rgba(255,255,255,'+(.4+.6*Math.abs(Math.sin(t*2+i)))+')';g.fillRect((i*97)%896,(i*53)%300,4,4)}
+  txt(g,S.mode==='break'?'SHORT BREAK':'LIVE NOW',448,70,22,'#ffb703');
+  txt(g,'THE FORGE SQUAD',448,170,40+Math.sin(t*4)*2,'#4ade80');
+  txt(g,'SIDDHARTHAGAMIN',448,235,24,'#ff4ad8');
+  txt(g,'FAMILYFORGE CLAN',448,290,18,'#9ad7ff')})}},
+
+photos:{d:12,init:function(st){st.o=Math.floor(Math.random()*99)},
+ draw:function(g,W,H,t,st){
+  if(!IMG.length)return SC.title.draw(g,W,H,t);
+  var per=4.5,n=Math.floor(t/per),f=(t%per)/per,it=IMG[(st.o+n)%IMG.length],im=it.im;
+  g.fillStyle='#05080f';g.fillRect(0,0,W,H);
+  var r=Math.max(W/im.width,H/im.height)*1.15,w=im.width*r,h=im.height*r;
+  g.globalAlpha=.28;g.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+  var fa=Math.min(1,f*6,(1-f)*6),z=1+.06*f,r2=Math.min(W*.9/im.width,H*.82/im.height)*z,w2=im.width*r2,h2=im.height*r2,x=(W-w2)/2,y=(H-h2)/2+H*.03;
+  g.globalAlpha=fa;g.fillStyle='#ffb703';g.fillRect(x-5,y-5,w2+10,h2+10);g.drawImage(im,x,y,w2,h2);
+  var cp=Math.max(12,Math.min(H*.06,W*.03));
+  g.globalAlpha=fa*.85;g.fillStyle='#000';g.fillRect(0,0,W,cp*2.4);g.globalAlpha=fa;txt(g,it.c,W/2,cp*1.2,cp,'#ffb703');g.globalAlpha=1}},
+
+runner:{d:14,init:function(st){st.ob=[];st.nx=.6;st.py=0;st.vy=0;st.sc=0;st.sx=0},
+ step:function(st,dt){var sp=320,i;st.sx+=sp*dt;st.nx-=dt;
+  if(st.nx<=0){var tnt=Math.random()<.35;st.ob.push({x:920,w:tnt?44:36+Math.random()*22,h:tnt?44:36+Math.random()*34,tnt:tnt,ok:0});st.nx=1.05+Math.random()}
+  for(i=st.ob.length-1;i>=0;i--){var o=st.ob[i];o.x-=sp*dt;if(!o.ok&&o.x+o.w<130){o.ok=1;st.sc++}if(o.x<-80)st.ob.splice(i,1)}
+  var near=null;for(i=0;i<st.ob.length;i++){if(st.ob[i].x+st.ob[i].w>140){near=st.ob[i];break}}
+  if(near&&st.py===0&&st.vy===0&&near.x-172<105&&near.x>150)st.vy=800;
+  if(st.py>0||st.vy>0){st.vy-=2200*dt;st.py+=st.vy*dt;if(st.py<=0){st.py=0;st.vy=0}}},
+ draw:function(g,W,H,t,st){sky(g,W,H,'#6ec6ff','#d6f1ff');world(g,W,H,function(g){
+  var i,x;g.fillStyle='#fff';for(i=0;i<4;i++){x=((i*260-st.sx*.1)%1040+1040)%1040-120;g.fillRect(x,40+i*22,90,22);g.fillRect(x+20,24+i*22,50,18)}
+  g.fillStyle='#4f9a3a';for(i=0;i<7;i++){x=((i*170-st.sx*.3)%1190+1190)%1190-130;var hh=50+(i*37)%60;g.fillRect(x,300-hh,120,hh)}
+  g.fillStyle='#5d9b34';g.fillRect(0,300,896,14);g.fillStyle='#866043';g.fillRect(0,314,896,76);
+  g.fillStyle='rgba(0,0,0,.18)';for(i=0;i<20;i++){x=((i*48-st.sx)%960+960)%960-48;g.fillRect(x,314,3,76)}
+  st.ob.forEach(function(o){var y=300-o.h;
+   if(o.tnt){g.fillStyle='#db2f1d';g.fillRect(o.x,y,o.w,o.h);g.fillStyle='#ece4d2';g.fillRect(o.x,y+o.h/2-8,o.w,16);txt(g,'TNT',o.x+o.w/2,y+o.h/2,11,'#222')}
+   else{g.fillStyle='#866043';g.fillRect(o.x,y,o.w,o.h);g.fillStyle='#5d9b34';g.fillRect(o.x,y,o.w,8)}
+   g.strokeStyle='#000';g.lineWidth=3;g.strokeRect(o.x,y,o.w,o.h)});
+  var px=140,py=300-st.py,sw=st.py>0?0:Math.sin(st.sx/14)*8;
+  g.fillStyle='#3b3b9a';g.fillRect(px+2,py-28+sw,12,28-sw);g.fillRect(px+16,py-28-sw,12,28+sw);
+  g.fillStyle='#1fa6b3';g.fillRect(px,py-60,30,32);g.fillStyle='#c68b67';g.fillRect(px+22,py-58,8,24);g.fillRect(px+1,py-88,28,28);
+  g.fillStyle='#3a2414';g.fillRect(px+1,py-88,28,8);g.fillStyle='#fff';g.fillRect(px+16,py-76,7,5);g.fillStyle='#3b3bd0';g.fillRect(px+19,py-75,4,4);
+  txt(g,'AUTO-PLAY MINI GAME: BLOCK RUNNER',448,28,14,'#2a2a2a');txt(g,'BLOCKS JUMPED: '+st.sc,448,56,14,'#b34700')})}},
+
+catcher:{d:14,init:function(st){st.it=[];st.nx=.3;st.bx=448;st.sc=0;st.fx=[];st.boom=0},
+ step:function(st,dt){var i,o;st.nx-=dt;
+  if(st.nx<=0){var r=Math.random();st.it.push({x:70+Math.random()*756,y:-30,v:170+Math.random()*120,k:r<.22?'t':(r<.55?'g':'d')});st.nx=.38+Math.random()*.35}
+  var tg=null;for(i=0;i<st.it.length;i++){o=st.it[i];if(o.k!=='t'&&o.y<290&&(!tg||o.y>tg.y))tg=o}
+  var d=(tg?tg.x:448)-st.bx;st.bx+=Math.max(-430*dt,Math.min(430*dt,d));
+  for(i=st.it.length-1;i>=0;i--){o=st.it[i];o.y+=o.v*dt;
+   if(o.y>=300&&o.y<=335&&Math.abs(o.x-st.bx)<48){
+    if(o.k==='t'){st.boom=.5;st.sc=Math.max(0,st.sc-2);st.fx.push({x:o.x,y:295,s:'BOOM!',a:1,c:'#ff8c1a'})}
+    else{var p=o.k==='d'?3:1;st.sc+=p;st.fx.push({x:o.x,y:290,s:'+'+p,a:1,c:o.k==='d'?'#4de8f0':'#ffd23f'})}
+    st.it.splice(i,1)}else if(o.y>400)st.it.splice(i,1)}
+  for(i=st.fx.length-1;i>=0;i--){var f=st.fx[i];f.y-=50*dt;f.a-=dt*1.1;if(f.a<=0)st.fx.splice(i,1)}
+  if(st.boom>0)st.boom-=dt},
+ draw:function(g,W,H,t,st){sky(g,W,H,'#1b1236','#07040f');world(g,W,H,function(g){
+  var i;for(i=0;i<24;i++){g.fillStyle='rgba(255,255,255,'+(.2+.3*Math.abs(Math.sin(t+i)))+')';g.fillRect((i*83)%896,(i*47)%250,3,3)}
+  g.fillStyle='#3a3a42';g.fillRect(0,350,896,40);g.fillStyle='#55555e';for(i=0;i<19;i++)g.fillRect(i*48,350,46,4);
+  st.it.forEach(function(o){
+   if(o.k==='d'){g.save();g.translate(o.x,o.y);g.rotate(Math.PI/4+t*2);g.fillStyle='#4de8f0';g.fillRect(-12,-12,24,24);g.fillStyle='#e8ffff';g.fillRect(-12,-12,10,10);g.restore()}
+   else if(o.k==='g'){g.fillStyle='#e6b800';g.fillRect(o.x-16,o.y-9,32,18);g.fillStyle='#fff59a';g.fillRect(o.x-16,o.y-9,32,5)}
+   else{g.fillStyle='#db2f1d';g.fillRect(o.x-17,o.y-17,34,34);g.fillStyle='#ece4d2';g.fillRect(o.x-17,o.y-6,34,12);txt(g,'TNT',o.x,o.y,9,'#222')}});
+  var bx=st.bx;g.fillStyle='#888';g.fillRect(bx-48,318,96,28);g.fillStyle='#666';g.fillRect(bx-48,318,96,6);g.fillStyle='#222';g.fillRect(bx-34,344,14,10);g.fillRect(bx+20,344,14,10);
+  if(st.boom>0){g.fillStyle='rgba(255,140,26,'+st.boom+')';g.fillRect(bx-60,290,120,60)}
+  st.fx.forEach(function(f){g.globalAlpha=Math.max(0,f.a);txt(g,f.s,f.x,f.y,16,f.c);g.globalAlpha=1});
+  txt(g,'AUTO-PLAY MINI GAME: DIAMOND CATCH',448,28,14,'#fff');txt(g,'SCORE: '+st.sc,448,56,14,'#4de8f0')})}},
+
+scramble:{d:13,init:function(st){st.w=rr(WORDS);st.s=scr(st.w)},
+ draw:function(g,W,H,t,st){sky(g,W,H,'#0d2a4a','#07101f');world(g,W,H,function(g){
+  var rv=t>=9,w=rv?st.w:st.s,n=w.length,tw=Math.min(72,Math.floor(840/n)-10),gp=10,tot=n*(tw+gp)-gp,x0=(896-tot)/2;
+  txt(g,'UNSCRAMBLE THE MINECRAFT WORD',448,50,20,'#ffb703');
+  txt(g,rv?'IT IS...':'TYPE YOUR GUESS IN THE CHAT!',448,95,14,'#9ad7ff');
+  for(var i=0;i<n;i++){var b=rv?Math.abs(Math.sin(t*6+i))*10:0,x=x0+i*(tw+gp);g.fillStyle=rv?'#2e9e57':'#2b3350';g.fillRect(x,150-b,tw,tw);g.strokeStyle='#fff';g.lineWidth=3;g.strokeRect(x,150-b,tw,tw);txt(g,w[i],x+tw/2,150+tw/2-b,tw*.5,'#fff')}
+  if(!rv){var c=Math.max(1,Math.ceil(9-t));txt(g,String(c),448,310,56,c<=3?'#ff4d4d':'#7cfc9a')}else txt(g,st.w+'!',448,310,36,'#4ade80')})}},
+
+pixel:{d:12,init:function(st){var a=rr(ARTS);st.a=a;st.c=[];a.rows.forEach(function(r,y){for(var x=0;x<r.length;x++)if(r[x]!=='.')st.c.push([x,y,r[x]])});st.o=shuf(st.c.map(function(_,i){return i}))},
+ draw:function(g,W,H,t,st){sky(g,W,H,'#14142a','#07070f');world(g,W,H,function(g){
+  var a=st.a,cs=32,w=a.rows[0].length,h=a.rows.length,ox=448-w*cs/2,oy=195-h*cs/2,len=st.c.length,sh=Math.min(len,Math.floor(t/8*len)),i;
+  g.fillStyle='rgba(255,255,255,.06)';for(i=0;i<=w;i++)g.fillRect(ox+i*cs,oy,1,h*cs);for(i=0;i<=h;i++)g.fillRect(ox,oy+i*cs,w*cs,1);
+  for(i=0;i<sh;i++){var c=st.c[st.o[i]],p=a.pal[c[2]],s=Math.min(1,(sh-i)/4),z=cs*s;g.fillStyle=p[(c[0]*7+c[1]*3)%p.length];g.fillRect(ox+c[0]*cs+(cs-z)/2,oy+c[1]*cs+(cs-z)/2,z,z)}
+  txt(g,'BUILDING: '+a.n,448,38,18,'#ffb703');
+  if(sh>=len)txt(g,'DONE! A '+a.n+' MADE OF '+len+' BLOCKS',448,358,14+Math.sin(t*6)*1.5,'#4ade80');else txt(g,'BLOCKS PLACED: '+sh+'/'+len,448,358,14,'#9ad7ff')})}},
+
+fact:{d:9,init:function(st){st.f=rr(FACTS)},
+ draw:function(g,W,H,t,st){sky(g,W,H,'#102a52','#070d1c');world(g,W,H,function(g){
+  txt(g,'DID YOU KNOW?',448,55,24,'#ffb703');
+  var L=st.L||(st.L=wrap(g,st.f,780,18)),n=Math.floor(t*28);
+  for(var i=0;i<L.length;i++){var s=L[i].slice(0,Math.max(0,n));n-=L[i].length+1;txt(g,s,448,150+i*40,18,'#fff')}})}}
+};
+
+function breakOver(g,W,H){var i=Math.floor(S.t/4)%BREAK_MSGS.length,px=Math.max(10,Math.min(H*.05,W*.026)),bh=px*2.4;
+ g.fillStyle='rgba(120,0,0,.9)';g.fillRect(0,H-bh,W,bh);g.fillStyle='#ffb703';g.fillRect(0,H-bh,W,3);txt(g,BREAK_MSGS[i],W/2,H-bh/2,px,'#fff')}
+function paint(g,W,H){var t=S.t-S.t0,a=Math.min(1,t/.45,(S.d-t)/.45);
+ g.save();try{SC[S.cur].draw(g,W,H,t,S.st)}catch(e){}g.restore();
+ if(S.mode==='break')breakOver(g,W,H);
+ if(a<1){g.fillStyle='rgba(0,0,0,'+(1-Math.max(0,a))+')';g.fillRect(0,0,W,H)}}
+
+/* ---------- 3. scheduler ---------- */
+function pickScene(){var games=['runner','catcher','scramble','pixel'];
+ if(S.mode==='break'){if(S.n===0)return 'title';if(S.n%2===1&&IMG.length)return 'photos';return rr(games)}
+ var all=['photos','runner','catcher','scramble','pixel','fact'].filter(function(x){return x!=='photos'||IMG.length});
+ if(!S.bag.length){S.bag=shuf(all);if(S.bag.length>1&&S.bag[S.bag.length-1]===S.cur)S.bag.unshift(S.bag.pop())}
+ return S.bag.pop()}
+function nextScene(){S.cur=pickScene();S.n++;S.t0=S.t;S.st={};var sc=SC[S.cur];S.d=(S.mode==='break'&&S.cur==='photos')?16:sc.d;if(sc.init)sc.init(S.st)}
+
+/* ---------- 4. wall TV (big 3D screen) ---------- */
+var tvC=document.createElement('canvas');tvC.width=896;tvC.height=390;var tvTex=null,tvOrig=null;
+function tvOn(){try{var M=window.MC3D;if(!M||!M.SCR||!M.T)return;var m=M.SCR.material;if(!tvTex){tvTex=new M.T.CanvasTexture(tvC);tvTex.encoding=M.T.sRGBEncoding}if(m.map!==tvTex){tvOrig=m.map;m.map=tvTex;m.needsUpdate=true}}catch(e){}}
+function tvOff(){try{var M=window.MC3D;if(M&&M.SCR&&tvOrig){M.SCR.material.map=tvOrig;M.SCR.material.needsUpdate=true}tvOrig=null}catch(e){}}
+
+/* ---------- 5. panel + loop ---------- */
+function build(){if(box)return;var tv=document.querySelector('#view-game .tv-screen-display');if(!tv)return;
+ box=document.createElement('div');box.id='mc-show';cv=document.createElement('canvas');cap=document.createElement('div');cap.className='cap';box.appendChild(cv);box.appendChild(cap);tv.appendChild(box)}
+function frame(ts){if(!S.on){S.raf=0;return}S.raf=requestAnimationFrame(frame);
+ var dt=Math.min(.05,(ts-(S.last||ts))/1000);S.last=ts;S.t+=dt;
+ if(S.t-S.t0>=S.d)nextScene();
+ var sc=SC[S.cur];if(sc.step)try{sc.step(S.st,dt,S.t-S.t0)}catch(e){}
+ var r=Math.min(window.devicePixelRatio||1,1.5),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);
+ if(w>20&&h>20){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}var g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);paint(g,w,h)}
+ if(S.mode==='break'&&tvTex){var g2=tvC.getContext('2d');g2.setTransform(1,0,0,1,0,0);paint(g2,896,390);tvTex.needsUpdate=true}}
+function start(mode){build();if(!box)return;if(S.on&&S.mode===mode)return;
+ S.mode=mode;S.n=0;S.bag=[];S.on=1;S.last=0;box.classList.add('on');cap.style.display='none';
+ if(mode==='break')tvOn();nextScene();if(!S.raf)S.raf=requestAnimationFrame(frame)}
+function stop(){if(!S.on)return;S.on=0;if(box){box.classList.remove('on');cap.style.display='none'}tvOff()}
+function setCap(who,text,col){if(!box||!S.on||S.mode!=='chat')return;cap.innerHTML='<b style="color:'+col+'">'+esc(who)+'</b>'+esc(text);cap.style.display='block'}
+
+/* ---------- 6. hooks into the game ---------- */
+var oChat=window.mcChat;
+if(typeof oChat==='function')window.mcChat=function(next){if(localStorage.getItem('mc_nochat')!=='1')start('chat');return oChat.apply(this,arguments)};
+var oAd=window.mcAd;
+window.mcAd=function(on){if(typeof oAd==='function')try{oAd(on)}catch(e){}
+ if(on)start('break');else{if(S.mode==='break')S.mode='chat';tvOff()}};
+['loadNextQuestion','resetGameState','toMenu','beginGame','walkAway','levelUp'].forEach(function(n){var o=window[n];if(typeof o==='function')window[n]=function(){stop();return o.apply(this,arguments)}});
+var oS=window.speakTextHuman;
+if(typeof oS==='function')window.speakTextHuman=function(t){try{if(S.on)setCap('HOST',String(t),'#ffb703')}catch(e){}return oS.apply(this,arguments)};
+var oA=window.speakAs;
+if(typeof oA==='function')window.speakAs=function(w,t){try{if(S.on)setCap(w==='guest'?(typeof username==='string'?username.toUpperCase():'GUEST'):'FRIEND',String(t),w==='guest'?'#4ad8ff':'#ff4ad8')}catch(e){}return oA.apply(this,arguments)};
+
+/* test from the browser console:  mcShowTest('chat')  or  mcShowTest('break')  ;  mcShowStop() */
+window.mcShowTest=function(m){start(m||'chat')};window.mcShowStop=stop;
+})();
+</script>
+
 </body>
 </html>

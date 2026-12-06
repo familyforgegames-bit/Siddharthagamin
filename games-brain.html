@@ -1,3 +1,4 @@
+<script>
 /* ===== UPGRADE: Ludo + Snakes & Ladders (paste right before the line  NET.init();  ) ===== */
 GM.snakes.o={th:'jungle',fin:'exact',snk:'all',six:1};
 GM.ludo.o={th:'neon',n6:1,safe:1,six:1,cap:1,win:4};
@@ -113,3 +114,4 @@ function lEx(){return S.seats.map((_,i)=>LP.filter(p=>p.s===i&&p.rel===56).lengt
 IMPL.ludo.ex=lEx;
 const _l0=IMPL.ludo.start;
 IMPL.ludo.start=function(){const T=LT[S.o.th]||LT.neon;LCOL.splice(0,4,...T.pw);LSAFE.length=0;LSAFE.push(...(S.o.safe===0?LS:LSAFE0));_l0();FRAME(T.fr);scene.background.setHex(S.o.th==='pastel'?0x1a1424:0x070a12)};
+</script>

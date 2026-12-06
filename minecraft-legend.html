@@ -3625,10 +3625,13 @@ if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBr
     hg.insertAdjacentHTML('afterend',
      '<div class="input-group fr-group"><label>\uD83D\uDCDE Phone a Friend: who will you call?</label><select id="fr-rel">'+relOpts()+'</select></div>'
     +'<div class="input-group fr-group"><label>Their name</label><input type="text" id="fr-name" placeholder="e.g. Ahmed"></div>'
-    +'<div class="input-group fr-group"><label>Their gender</label><select id="fr-g"><option value="m">Male (Mr.)</option><option value="f">Female (Ms.)</option></select></div>'
+    +'<div class="input-group fr-group"><label>Their gender (for the voice)</label><select id="fr-g"><option value="m">Male</option><option value="f">Female</option></select></div>'
     +'<div class="input-group fr-group" style="display:none"><label>Who are they? (e.g. neighbour)</label><input type="text" id="fr-oth" placeholder="neighbour"></div>');
     wire('fr-rel','fr-g','fr-oth');
   }
+
+  /* Player vs AI Bot removed: only the Solo card stays on the mode screen */
+  try{var pv=document.querySelector('#view-modes .mode-card[onclick*="pvp"]');if(pv)pv.remove()}catch(e){}
 
   var pending=null;
   var _hl=window.handleLogin;
@@ -3656,7 +3659,10 @@ if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBr
   /* ---------- 2. helpers for the phone call ---------- */
   function getF(){var p=((stats[username]||{}).profile)||{};return p.friend||null}
   function relWord(f){return f.rel==='other'?(f.custom||'friend').toLowerCase():f.rel}
-  function title(f){return (f.g==='f'?'Ms. ':'Mr. ')+f.name}
+  /* name used when the host speaks to / about the friend (no "Mr." or "Ms.", the voice reads "Ms." as "M S") */
+  function title(f){return f.name}
+  /* name the host uses for himself on the phone: change it here */
+  var HOST_NAME='Siddhartha';
   function addr(f){
     var m={wife:'dear wife',husband:'dear husband',son:'son',daughter:'daughter',father:'father',mother:'mother',uncle:'uncle',auntie:'auntie',brother:'brother',sister:'sister',friend:'my friend',teacher:'teacher'};
     return f.rel==='other'?(f.custom?'my '+relWord(f):f.name):(m[f.rel]||f.name);
@@ -3699,7 +3705,7 @@ if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBr
   function askFriend(ok,cancel){
     showOv('<h2>\uD83D\uDCDE WHO WILL YOU PHONE?</h2><p>Choose the person you will call for Phone a Friend. You only do this once.</p>'
       +'<select id="ov-rel" class="ovf">'+relOpts()+'</select><input id="ov-name" class="ovf" placeholder="Their name">'
-      +'<select id="ov-g" class="ovf"><option value="m">Male (Mr.)</option><option value="f">Female (Ms.)</option></select>'
+      +'<select id="ov-g" class="ovf"><option value="m">Male</option><option value="f">Female</option></select>'
       +'<div style="display:none"><input id="ov-oth" class="ovf" placeholder="Who are they? (e.g. neighbour)"></div>'
       +'<button id="ov-save">SAVE &amp; CALL</button><button class="ghost" id="ov-cancel">CANCEL</button>');
     wire('ov-rel','ov-g','ov-oth');
@@ -3743,9 +3749,9 @@ if(typeof oS==='function')window.speakTextHuman=function(t){try{if(window.__mcBr
       +'<button id="ph-send" disabled>CONNECTING...</button>'
       +'<button class="ghost" onclick="askReal()">ASK A REAL PERSON (WhatsApp / copy)</button>');
     var hello=pick(['Hello?','Hello, who is this?','Hello? Yes, speaking!']);
-    var intro='Hello '+title(f)+', this is Steve from Who Wants to Be a Minecraft Legend, and I have '+u+' with me here. '
+    var intro='Hello '+title(f)+', this is '+HOST_NAME+' from Who Wants to Be a Minecraft Legend, and I have '+u+' with me here. '
       +capf(he)+' is doing really well, but now '+he+' needs your help. The next voice will be '+his+', and you have thirty seconds to answer. Here we go!';
-    var after='Oh, hello Steve! Of course, '+u+' is doing great. I will do my best to help.';
+    var after='Oh, hello '+HOST_NAME+'! Of course, '+u+' is doing great. I will do my best to help.';
     var say=function(t){var e=$('ph-say');if(e)e.innerText='"'+t+'"'};
     say(hello);
     chain([['friend',hello],['host',intro],['friend',after]],function(){

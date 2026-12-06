@@ -3382,6 +3382,22 @@ if(typeof oA==='function')window.speakAs=function(w,t){try{if(S.on)setCap(w==='g
 window.mcShowTest=function(m){start(m||'chat')};window.mcShowStop=stop;
 })();
 </script>
-
+<style id="mc-introcap-css">
+html body #mc-cap{display:none!important}
+#mc-introcap{display:none;position:absolute;inset:0;z-index:26;border-radius:13px;overflow:hidden;background:rgba(5,12,28,.97);align-items:center;justify-content:center;padding:4% 6%;text-align:center;font:700 clamp(18px,2.8vh,34px)/1.3 Rajdhani,sans-serif;color:#fff}
+#mc-introcap.on{display:flex}
+</style>
+<script id="mc-introcap-js">
+(function(){
+var el=null;
+function build(){if(el)return;var tv=document.querySelector('#view-game .tv-screen-display');if(!tv)return;el=document.createElement('div');el.id='mc-introcap';tv.appendChild(el)}
+setInterval(function(){
+ build();if(!el)return;
+ var c=document.getElementById('mc-cap'),t=c?c.textContent.trim():'';
+ if(t){el.textContent=t;el.style.fontSize=t.length>160?'clamp(15px,2.1vh,26px)':'';el.classList.add('on')}
+ else el.classList.remove('on');
+},150);
+})();
+</script>
 </body>
 </html>

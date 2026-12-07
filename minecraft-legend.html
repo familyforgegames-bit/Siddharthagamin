@@ -5120,18 +5120,10 @@ if(typeof _rv==='function')window.reveal=function(sel){
 })();
 </script>
   <!-- =====================================================================
-  MC PATCH v6
-  Paste this WHOLE block in minecraft-legend.html, right before </body>,
-  AFTER the very last script (after the phone-a-friend v3 script).
-  live.html needs no change.
-
-  1) Chit-chat no longer covers the question box. The show screen (photos / mini games)
-     appears ONLY during the break.
-  2) Wrong answer: buzzer + red alarm start at the same moment as the host's line
-     (many different lines). After the Enderman carries the guest away, the host no longer
-     says "wrong answer" again. He only mentions the safety net or consoles the player.
-  3) Intro: while the intro music plays, the host walks over, welcomes the guest, shakes hands,
-     hugs, offers a seat, both go to their desks and the guest sits. THEN the introduction starts.
+  MC PATCH v6 (fixed)
+  - Chit-chat does not cover the question box
+  - Wrong answer: buzzer + red alarm + host line together; no repeat after Enderman
+  - Intro: normal fanfare + host introduction (greeting walk/hug/sit REMOVED)
 ===================================================================== -->
 <script id="mc-patch-v6">
 (function(){
@@ -5141,9 +5133,7 @@ var last={};
 function pn(k,a){var i,n=0;do{i=Math.floor(Math.random()*a.length)}while(i===last[k]&&a.length>1&&n++<9);last[k]=i;return a[i]}
 function fill(s,x){return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:m})}
 
-/* =====================================================================
-   1) CHIT-CHAT: no show screen (only the break uses it)
-===================================================================== */
+/* 1) CHIT-CHAT: no show screen (only the break uses it) */
 var oc=window.mcChat;
 if(typeof oc==='function')window.mcChat=function(){
   var r=oc.apply(this,arguments);
@@ -5151,9 +5141,7 @@ if(typeof oc==='function')window.mcChat=function(){
   return r;
 };
 
-/* =====================================================================
-   2) WRONG ANSWER: sound + red light + host line together, no repeat after the carry
-===================================================================== */
+/* 2) WRONG ANSWER: sound + red light + host line together, no repeat after the carry */
 var PRE_WRONG=[
  "Oh no, I am afraid that is the wrong answer!",
  "Oh dear, I am so sorry, {u}. That is not the correct answer.",
@@ -5188,10 +5176,10 @@ if(typeof ob==='function')window.playBuzzer=function(){
 };
 var oh=window.handleDefeat;
 if(typeof oh==='function')window.handleDefeat=function(){
-  if(window.MC3D&&MC3D.busy)return oh.apply(this,arguments);   /* already running */
+  if(window.MC3D&&MC3D.busy)return oh.apply(this,arguments);
   defTu=!!window.__timeUp;defPhase=1;
-  try{if(ob)ob()}catch(e){}            /* buzzer NOW, same moment as the alarm and the host line */
-  window.__skipBuzz=1;                 /* the old code plays it again later: skip that one */
+  try{if(ob)ob()}catch(e){}
+  window.__skipBuzz=1;
   return oh.apply(this,arguments);
 };
 ['loadNextQuestion','beginGame','resetGameState','toMenu'].forEach(function(n){
@@ -5199,52 +5187,10 @@ if(typeof oh==='function')window.handleDefeat=function(){
   if(typeof o==='function')window[n]=function(){defPhase=0;window.__skipBuzz=0;return o.apply(this,arguments)};
 });
 
-/* =====================================================================
-   3) INTRO: greeting before the introduction
-===================================================================== */
-var WEL=[
- "Welcome to the show, {u}! It is wonderful to have you here tonight!",
- "{u}! Welcome, welcome! We have been waiting for you!",
- "Hello {u}, and welcome to Who Wants to Be a Minecraft Legend! Come in, come in!",
- "There you are, {u}! Welcome to the studio, I am so happy to see you!"];
-var WELB=[
- "Welcome back, {u}! So good to see you again!",
- "{u}! You are back! Welcome, welcome!",
- "Look who is back in the studio! Welcome back, {u}!"];
-var GRE=[
- "Thank you so much! It is an honour to be here.",
- "Thank you, I am so excited!",
- "Nice to meet you! I have been practising all week."];
-var HUGL=[
- "Come here, a big block hug for our contestant!",
- "Give me a hug, my friend, you deserve it!",
- "Oh, come here! A hug before the big game!"];
-var OFFER=[
- "Please, {u}, take a seat. Make yourself comfortable!",
- "Now, {u}, please sit down at your desk. The show begins in a moment!",
- "Please have a seat, {u}. Your desk is waiting for you!"];
-var THX=["Thank you!","Thank you, I will sit right here!","Wow, thank you! This chair is comfy!"];
-
-var M=null,S={on:0,id:0,tok:0,greeting:0,q:null,own:0,l:0,h:null,g:null,cap:''};
-function mkSt(f){return{path:null,speed:3.4,res:null,face:f,ry:f,lock:0,pose:'idle',hand:'ar',sit:0,sitK:0,a:[0,0,0,0]}}
-function go(st,path,sp){return new Promise(function(r){st.path=path.slice();st.speed=sp||3.4;st.res=r})}
-function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
-function say(who,t){return new Promise(function(r){
-  var d=0,f=function(){if(!d){d=1;r()}};setTimeout(f,t.length*95+2800);
-  S.own=1;
-  try{if(who==='h')speakTextHuman(t,null,f);else speakAs('guest',t,f)}catch(e){f()}finally{S.own=0}
-})}
-
-/* one speakTextHuman wrapper: (a) holds the first intro line until the greeting is done,
-   (b) rewrites the wrong-answer lines */
+/* rewrite the first host line on defeat, and the follow-up so it does not repeat "wrong answer" */
 var os=window.speakTextHuman;
 if(typeof os==='function')window.speakTextHuman=function(t){
   var a=Array.prototype.slice.call(arguments);
-  if(S.on&&S.greeting&&!S.own&&$('mc-skip')&&typeof t==='string'){
-    S.q=a;
-    var c=$('mc-cap');if(c){S.cap=c.textContent;c.textContent=''}
-    return;
-  }
   if(typeof t==='string'){
     if(defPhase===1){
       defPhase=2;a[0]=fill(pn('pre',defTu?PRE_TIME:PRE_WRONG),{u:username});
@@ -5256,373 +5202,7 @@ if(typeof os==='function')window.speakTextHuman=function(t){
   return os.apply(this,a);
 };
 
-function finish(id){
-  if(S.id!==id)return;
-  S.greeting=0;
-  if(S.q){var a=S.q;S.q=null;var c=$('mc-cap');if(c&&S.cap)c.textContent=S.cap;
-    try{window.speakTextHuman.apply(window,a)}catch(e){}}
-}
-function endAll(){
-  S.on=0;S.greeting=0;S.id++;S.q=null;
-  try{
-    [[M.H,-4.3],[M.G,4.3]].forEach(function(a){
-      var p=a[0],g=p.g;g.position.set(a[1],0,-3.6);g.rotation.y=0;
-      var L=g.children;if(L[2]&&L[3]){L[2].rotation.x=0;L[3].rotation.x=0}
-      if(p.al){p.al.rotation.x=0;p.al.rotation.z=0;p.ar.rotation.x=0;p.ar.rotation.z=0}
-    });
-  }catch(e){}
-}
-
-async function seq(id,back){
-  var ok=function(){return S.on&&S.id===id},u=username,h=S.h,g=S.g;
-  await wait(300);if(!ok())return;
-  /* host walks around the desk, guest walks in along the red carpet */
-  var p1=go(h,[[-8.4,-3.6],[-8.4,.2],[-1.3,.2]],3.8);
-  var p2=wait(1200).then(function(){if(!ok())return;return go(g,[[1.3,.2]],3.2)});
-  await Promise.all([p1,p2]);if(!ok())return;
-  h.lock=1;g.lock=1;h.face=Math.PI/2;g.face=-Math.PI/2;
-  /* welcome */
-  h.pose='wave';await wait(400);
-  await say('h',fill(pn('wel',back?WELB:WEL),{u:u}));if(!ok())return;
-  /* handshake */
-  h.pose='shake';h.hand='ar';g.pose='shake';g.hand='al';
-  await say('g',pn('gre',GRE));if(!ok())return;
-  await wait(500);
-  /* hug */
-  h.pose='hug';g.pose='hug';
-  var hl=say('h',pn('hug',HUGL));
-  await Promise.all([go(h,[[-.55,.2]],1.5),go(g,[[.55,.2]],1.5)]);if(!ok())return;
-  try{playApplause()}catch(e){}
-  await Promise.all([hl,wait(1500)]);if(!ok())return;
-  await Promise.all([go(h,[[-1.3,.2]],1.5),go(g,[[1.3,.2]],1.5)]);if(!ok())return;
-  h.pose='idle';g.pose='idle';
-  /* offer a seat */
-  h.pose='point';await wait(300);
-  var sp=say('h',fill(pn('off',OFFER),{u:u}));
-  await wait(1500);if(!ok())return;
-  g.lock=0;g.pose='idle';
-  var w1=go(g,[[8.6,.2],[8.6,-3.6],[4.3,-3.6]],3.4);
-  await sp;if(!ok())return;
-  h.lock=0;h.pose='idle';
-  var w2=go(h,[[-8.4,.2],[-8.4,-3.6],[-4.3,-3.6]],3.8);
-  await Promise.all([w1,w2]);if(!ok())return;
-  /* sit, then the introduction can start */
-  g.face=0;h.face=0;g.sit=1;
-  await say('g',pn('thx',THX));if(!ok())return;
-  await wait(500);
-  finish(id);
-}
-
-function startGreet(kind){
-  var m=window.MC3D;if(!m||!m.H||!m.G)return;
-  M=m;var id=++S.id;
-  S.on=1;S.greeting=1;S.q=null;S.cap='';S.tok=introTok;S.l=0;S.h=mkSt(0);S.g=mkSt(Math.PI);
-  M.H.g.position.set(-4.3,0,-3.6);M.G.g.position.set(0,0,8.5);M.G.g.visible=true;
-  seq(id,kind==='continue').catch(function(){finish(id)});
-}
-var osi=window.showIntro;
-if(typeof osi==='function')window.showIntro=function(kind){
-  var r=osi.apply(this,arguments);
-  if(kind!=='level'){try{startGreet(kind)}catch(e){}}
-  return r;
-};
-
-/* per-frame: moves / animates the two characters (runs after the main loop, so we win) */
-function upd(p,st,dt,t){
-  var g=p.g,moving=false;
-  if(st.path&&st.path.length){
-    var tg=st.path[0],dx=tg[0]-g.position.x,dz=tg[1]-g.position.z,d=Math.hypot(dx,dz),sp=st.speed*dt;
-    if(d<=sp){g.position.x=tg[0];g.position.z=tg[1];st.path.shift();
-      if(!st.path.length){var r=st.res;st.res=null;st.path=null;if(r)r()}}
-    else{g.position.x+=dx/d*sp;g.position.z+=dz/d*sp;if(!st.lock)st.face=Math.atan2(dx,dz);moving=true}
-  }
-  var da=st.face-st.ry;da=Math.atan2(Math.sin(da),Math.cos(da));st.ry+=da*Math.min(1,dt*8);g.rotation.y=st.ry;
-  st.sitK+=((st.sit?1:0)-st.sitK)*Math.min(1,dt*5);
-  g.position.y=(moving?Math.abs(Math.sin(t*9))*.07:0)-.3*st.sitK;
-  var L=g.children;
-  if(L[2]&&L[3]){var sw=moving?Math.sin(t*9)*.7:0;L[2].rotation.x=sw-1.45*st.sitK;L[3].rotation.x=-sw-1.45*st.sitK}
-  var tx=[0,0,0,0],ps=st.pose;
-  if(ps==='wave')tx=[0,0,-2.7,Math.sin(t*9)*.45];
-  else if(ps==='shake'){var s=-1.45+Math.sin(t*11)*.12;tx=st.hand==='al'?[s,0,0,0]:[0,0,s,0]}
-  else if(ps==='hug')tx=[-1.25,.5,-1.25,-.5];
-  else if(ps==='point')tx=[0,0,-1.1,.35];
-  else if(moving){var w=Math.sin(t*9)*.6;tx=[w,0,-w,0]}
-  for(var i=0;i<4;i++)st.a[i]+=(tx[i]-st.a[i])*Math.min(1,dt*9);
-  if(p.al&&p.ar){p.al.rotation.x=st.a[0];p.al.rotation.z=st.a[1];p.ar.rotation.x=st.a[2];p.ar.rotation.z=st.a[3]}
-}
-function frame(n){
-  if(!S.on||!M)return;
-  var dt=Math.min(.05,(n-(S.l||n))/1000),t=n/1000;S.l=n;
-  if(introTok!==S.tok){endAll();return}          /* intro finished or skipped */
-  upd(M.H,S.h,dt,t);upd(M.G,S.g,dt,t);
-}
-/* install the frame hook (waits until the TV-focus wrapper is in, so no other patch is blocked) */
-var iv=setInterval(function(){
-  if(!window.MC3D||typeof window.mcPost!=='function')return;
-  if(!/mc-show/.test(Function.prototype.toString.call(window.mcPost)))return;
-  clearInterval(iv);
-  var prev=window.mcPost;
-  window.mcPost=function(n){ /* mc-show */
-    prev(n);
-    try{frame(n)}catch(e){}
-  };
-},300);
-})();
-</script>
-  <!-- =====================================================================
-  MC PATCH v6
-  Paste this WHOLE block in minecraft-legend.html, right before </body>,
-  AFTER the very last script (after the phone-a-friend v3 script).
-  live.html needs no change.
-
-  1) Chit-chat no longer covers the question box. The show screen (photos / mini games)
-     appears ONLY during the break.
-  2) Wrong answer: buzzer + red alarm start at the same moment as the host's line
-     (many different lines). After the Enderman carries the guest away, the host no longer
-     says "wrong answer" again. He only mentions the safety net or consoles the player.
-  3) Intro: while the intro music plays, the host walks over, welcomes the guest, shakes hands,
-     hugs, offers a seat, both go to their desks and the guest sits. THEN the introduction starts.
-===================================================================== -->
-<script id="mc-patch-v6">
-(function(){
-if(window.__mcV6)return;window.__mcV6=1;
-var $=function(i){return document.getElementById(i)};
-var last={};
-function pn(k,a){var i,n=0;do{i=Math.floor(Math.random()*a.length)}while(i===last[k]&&a.length>1&&n++<9);last[k]=i;return a[i]}
-function fill(s,x){return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:m})}
-
-/* =====================================================================
-   1) CHIT-CHAT: no show screen (only the break uses it)
-===================================================================== */
-var oc=window.mcChat;
-if(typeof oc==='function')window.mcChat=function(){
-  var r=oc.apply(this,arguments);
-  try{if(window.mcShowStop)window.mcShowStop()}catch(e){}
-  return r;
-};
-
-/* =====================================================================
-   2) WRONG ANSWER: sound + red light + host line together, no repeat after the carry
-===================================================================== */
-var PRE_WRONG=[
- "Oh no, I am afraid that is the wrong answer!",
- "Oh dear, I am so sorry, {u}. That is not the correct answer.",
- "Oh no... sorry, {u}, that one is wrong.",
- "Oh, I am afraid that is incorrect, {u}.",
- "Oh no, no, no! Sorry, that is the wrong answer.",
- "Ooh, I am so sorry. That is not what is on my card.",
- "Oh dear, dear, dear. That is not the right answer, {u}.",
- "Sorry {u}, but that answer is wrong.",
- "Oh no! That is wrong, and I am so sorry!",
- "I am afraid, {u}, that is the wrong answer. Oh, I am so sorry."];
-var PRE_TIME=[
- "Oh no, the thirty seconds are over! I am so sorry.",
- "Time is up, {u}! Oh dear, the clock ran out.",
- "Oh no, time is finished, and we cannot continue the game. Sorry!",
- "Sorry {u}, the clock has hit zero. That is the end of the game.",
- "Oh dear, no more time left. I am so sorry!"];
-var POST_SAFE=[
- "But do not worry, {u}, you keep your safety net of {s}.",
- "The good news: your safety net of {s} is yours to keep.",
- "You walk away with {s}, thanks to your safety net.",
- "At least you secured {s} with your safety net. Well done!"];
-var POST_NONE=[
- "You played with great courage tonight, {u}.",
- "Do not be sad, {u}. Every legend takes a few hits.",
- "You gave it everything, {u}, and the crowd is proud of you.",
- "That was a brave run, {u}. Hold your head high."];
-var defPhase=0,defTu=0,ob=window.playBuzzer;
-if(typeof ob==='function')window.playBuzzer=function(){
-  if(window.__skipBuzz){window.__skipBuzz=0;return}
-  return ob.apply(this,arguments);
-};
-var oh=window.handleDefeat;
-if(typeof oh==='function')window.handleDefeat=function(){
-  if(window.MC3D&&MC3D.busy)return oh.apply(this,arguments);   /* already running */
-  defTu=!!window.__timeUp;defPhase=1;
-  try{if(ob)ob()}catch(e){}            /* buzzer NOW, same moment as the alarm and the host line */
-  window.__skipBuzz=1;                 /* the old code plays it again later: skip that one */
-  return oh.apply(this,arguments);
-};
-['loadNextQuestion','beginGame','resetGameState','toMenu'].forEach(function(n){
-  var o=window[n];
-  if(typeof o==='function')window[n]=function(){defPhase=0;window.__skipBuzz=0;return o.apply(this,arguments)};
-});
-
-/* =====================================================================
-   3) INTRO: greeting before the introduction
-===================================================================== */
-var WEL=[
- "Welcome to the show, {u}! It is wonderful to have you here tonight!",
- "{u}! Welcome, welcome! We have been waiting for you!",
- "Hello {u}, and welcome to Who Wants to Be a Minecraft Legend! Come in, come in!",
- "There you are, {u}! Welcome to the studio, I am so happy to see you!"];
-var WELB=[
- "Welcome back, {u}! So good to see you again!",
- "{u}! You are back! Welcome, welcome!",
- "Look who is back in the studio! Welcome back, {u}!"];
-var GRE=[
- "Thank you so much! It is an honour to be here.",
- "Thank you, I am so excited!",
- "Nice to meet you! I have been practising all week."];
-var HUGL=[
- "Come here, a big block hug for our contestant!",
- "Give me a hug, my friend, you deserve it!",
- "Oh, come here! A hug before the big game!"];
-var OFFER=[
- "Please, {u}, take a seat. Make yourself comfortable!",
- "Now, {u}, please sit down at your desk. The show begins in a moment!",
- "Please have a seat, {u}. Your desk is waiting for you!"];
-var THX=["Thank you!","Thank you, I will sit right here!","Wow, thank you! This chair is comfy!"];
-
-var M=null,S={on:0,id:0,tok:0,greeting:0,q:null,own:0,l:0,h:null,g:null,cap:''};
-function mkSt(f){return{path:null,speed:3.4,res:null,face:f,ry:f,lock:0,pose:'idle',hand:'ar',sit:0,sitK:0,a:[0,0,0,0]}}
-function go(st,path,sp){return new Promise(function(r){st.path=path.slice();st.speed=sp||3.4;st.res=r})}
-function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
-function say(who,t){return new Promise(function(r){
-  var d=0,f=function(){if(!d){d=1;r()}};setTimeout(f,t.length*95+2800);
-  S.own=1;
-  try{if(who==='h')speakTextHuman(t,null,f);else speakAs('guest',t,f)}catch(e){f()}finally{S.own=0}
-})}
-
-/* one speakTextHuman wrapper: (a) holds the first intro line until the greeting is done,
-   (b) rewrites the wrong-answer lines */
-var os=window.speakTextHuman;
-if(typeof os==='function')window.speakTextHuman=function(t){
-  var a=Array.prototype.slice.call(arguments);
-  if(S.on&&S.greeting&&!S.own&&$('mc-skip')&&typeof t==='string'){
-    S.q=a;
-    var c=$('mc-cap');if(c){S.cap=c.textContent;c.textContent=''}
-    return;
-  }
-  if(typeof t==='string'){
-    if(defPhase===1){
-      defPhase=2;a[0]=fill(pn('pre',defTu?PRE_TIME:PRE_WRONG),{u:username});
-    }else if(defPhase===2&&/^(Oh no, that is incorrect|Time is up)/.test(t)){
-      defPhase=3;var m=t.match(/safety net of (\$[\d,]+)/);
-      a[0]=m?fill(pn('ps',POST_SAFE),{u:username,s:m[1]}):fill(pn('pn',POST_NONE),{u:username});
-    }
-  }
-  return os.apply(this,a);
-};
-
-function finish(id){
-  if(S.id!==id)return;
-  S.greeting=0;
-  if(S.q){var a=S.q;S.q=null;var c=$('mc-cap');if(c&&S.cap)c.textContent=S.cap;
-    try{window.speakTextHuman.apply(window,a)}catch(e){}}
-}
-function endAll(){
-  S.on=0;S.greeting=0;S.id++;S.q=null;
-  try{
-    [[M.H,-4.3],[M.G,4.3]].forEach(function(a){
-      var p=a[0],g=p.g;g.position.set(a[1],0,-3.6);g.rotation.y=0;
-      var L=g.children;if(L[2]&&L[3]){L[2].rotation.x=0;L[3].rotation.x=0}
-      if(p.al){p.al.rotation.x=0;p.al.rotation.z=0;p.ar.rotation.x=0;p.ar.rotation.z=0}
-    });
-  }catch(e){}
-}
-
-async function seq(id,back){
-  var ok=function(){return S.on&&S.id===id},u=username,h=S.h,g=S.g;
-  await wait(300);if(!ok())return;
-  /* host walks around the desk, guest walks in along the red carpet */
-  var p1=go(h,[[-8.4,-3.6],[-8.4,.2],[-1.3,.2]],3.8);
-  var p2=wait(1200).then(function(){if(!ok())return;return go(g,[[1.3,.2]],3.2)});
-  await Promise.all([p1,p2]);if(!ok())return;
-  h.lock=1;g.lock=1;h.face=Math.PI/2;g.face=-Math.PI/2;
-  /* welcome */
-  h.pose='wave';await wait(400);
-  await say('h',fill(pn('wel',back?WELB:WEL),{u:u}));if(!ok())return;
-  /* handshake */
-  h.pose='shake';h.hand='ar';g.pose='shake';g.hand='al';
-  await say('g',pn('gre',GRE));if(!ok())return;
-  await wait(500);
-  /* hug */
-  h.pose='hug';g.pose='hug';
-  var hl=say('h',pn('hug',HUGL));
-  await Promise.all([go(h,[[-.55,.2]],1.5),go(g,[[.55,.2]],1.5)]);if(!ok())return;
-  try{playApplause()}catch(e){}
-  await Promise.all([hl,wait(1500)]);if(!ok())return;
-  await Promise.all([go(h,[[-1.3,.2]],1.5),go(g,[[1.3,.2]],1.5)]);if(!ok())return;
-  h.pose='idle';g.pose='idle';
-  /* offer a seat */
-  h.pose='point';await wait(300);
-  var sp=say('h',fill(pn('off',OFFER),{u:u}));
-  await wait(1500);if(!ok())return;
-  g.lock=0;g.pose='idle';
-  var w1=go(g,[[8.6,.2],[8.6,-3.6],[4.3,-3.6]],3.4);
-  await sp;if(!ok())return;
-  h.lock=0;h.pose='idle';
-  var w2=go(h,[[-8.4,.2],[-8.4,-3.6],[-4.3,-3.6]],3.8);
-  await Promise.all([w1,w2]);if(!ok())return;
-  /* sit, then the introduction can start */
-  g.face=0;h.face=0;g.sit=1;
-  await say('g',pn('thx',THX));if(!ok())return;
-  await wait(500);
-  finish(id);
-}
-
-function startGreet(kind){
-  var m=window.MC3D;if(!m||!m.H||!m.G)return;
-  M=m;var id=++S.id;
-  S.on=1;S.greeting=1;S.q=null;S.cap='';S.tok=introTok;S.l=0;S.h=mkSt(0);S.g=mkSt(Math.PI);
-  M.H.g.position.set(-4.3,0,-3.6);M.G.g.position.set(0,0,8.5);M.G.g.visible=true;
-  seq(id,kind==='continue').catch(function(){finish(id)});
-  /* safety: if the greeting does not start moving within 3 s, or runs longer than 45 s, release the intro */
-  setTimeout(function(){if(S.id===id&&S.greeting&&!S.l){S.on=0;S.greeting=0;finishNow(id);endAll()}},3000);
-  setTimeout(function(){if(S.id===id&&S.greeting)finish(id)},45000);
-}
-function finishNow(id){
-  var a=S.q;S.q=null;var c=$('mc-cap');if(c&&S.cap)c.textContent=S.cap;
-  if(a)try{window.speakTextHuman.apply(window,a)}catch(e){}
-}
-var osi=window.showIntro;
-if(typeof osi==='function')window.showIntro=function(kind){
-  var r=osi.apply(this,arguments);
-  if(kind!=='level'){try{startGreet(kind)}catch(e){}}
-  return r;
-};
-
-/* per-frame: moves / animates the two characters (runs after the main loop, so we win) */
-function upd(p,st,dt,t){
-  var g=p.g,moving=false;
-  if(st.path&&st.path.length){
-    var tg=st.path[0],dx=tg[0]-g.position.x,dz=tg[1]-g.position.z,d=Math.hypot(dx,dz),sp=st.speed*dt;
-    if(d<=sp){g.position.x=tg[0];g.position.z=tg[1];st.path.shift();
-      if(!st.path.length){var r=st.res;st.res=null;st.path=null;if(r)r()}}
-    else{g.position.x+=dx/d*sp;g.position.z+=dz/d*sp;if(!st.lock)st.face=Math.atan2(dx,dz);moving=true}
-  }
-  var da=st.face-st.ry;da=Math.atan2(Math.sin(da),Math.cos(da));st.ry+=da*Math.min(1,dt*8);g.rotation.y=st.ry;
-  st.sitK+=((st.sit?1:0)-st.sitK)*Math.min(1,dt*5);
-  g.position.y=(moving?Math.abs(Math.sin(t*9))*.07:0)-.3*st.sitK;
-  var L=g.children;
-  if(L[2]&&L[3]){var sw=moving?Math.sin(t*9)*.7:0;L[2].rotation.x=sw-1.45*st.sitK;L[3].rotation.x=-sw-1.45*st.sitK}
-  var tx=[0,0,0,0],ps=st.pose;
-  if(ps==='wave')tx=[0,0,-2.7,Math.sin(t*9)*.45];
-  else if(ps==='shake'){var s=-1.45+Math.sin(t*11)*.12;tx=st.hand==='al'?[s,0,0,0]:[0,0,s,0]}
-  else if(ps==='hug')tx=[-1.25,.5,-1.25,-.5];
-  else if(ps==='point')tx=[0,0,-1.1,.35];
-  else if(moving){var w=Math.sin(t*9)*.6;tx=[w,0,-w,0]}
-  for(var i=0;i<4;i++)st.a[i]+=(tx[i]-st.a[i])*Math.min(1,dt*9);
-  if(p.al&&p.ar){p.al.rotation.x=st.a[0];p.al.rotation.z=st.a[1];p.ar.rotation.x=st.a[2];p.ar.rotation.z=st.a[3]}
-}
-function frame(n){
-  if(!S.on||!M)return;
-  var dt=Math.min(.05,(n-(S.l||n))/1000),t=n/1000;S.l=n;
-  if(introTok!==S.tok){endAll();return}          /* intro finished or skipped */
-  upd(M.H,S.h,dt,t);upd(M.G,S.g,dt,t);
-}
-/* install the frame hook (waits until the TV-focus wrapper is in, so no other patch is blocked) */
-var iv=setInterval(function(){
-  if(!window.MC3D||typeof window.mcPost!=='function')return;
-  clearInterval(iv);
-  var prev=window.mcPost;
-  window.mcPost=function(n){ /* mc-show */
-    prev(n);
-    try{frame(n)}catch(e){}
-  };
-},300);
+/* 3) INTRO: left completely alone — fanfare + normal host introduction */
 })();
 </script>
 </body>

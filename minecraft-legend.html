@@ -5464,5 +5464,58 @@ window.askFinal=function(sel,line,el){
   p.querySelector('.n').onclick=()=>{p.remove();window._chq=currentQ;chain([['host',P(['No problem, take your time and choose again.','Of course! You have one chance to change your answer.','Sure, think again and pick another one.'])]],()=>{document.querySelectorAll('.opt-btn').forEach(x=>{x.style.pointerEvents='';x.classList.remove('locked')});qLocked=false;resumeT()})}})};
 })();
 </script>
+  const _used = new Map();
+const Pn = (key, a) => {
+  if (!a || !a.length) return '';
+  if (a.length === 1) return a[0];
+  const last = _used.get(key);
+  const pool = a.filter(x => x !== last);
+  const pick = (pool.length ? pool : a)[Math.floor(Math.random() * (pool.length ? pool : a).length)];
+  _used.set(key, pick);
+  return pick;
+};
+
+const STAKE_LINES = {
+  intro: [
+    'Up we go to {stake} on question {n}—every step higher makes the room a little quieter.',
+    'Question {n}, now worth {stake}. The stakes are climbing, and {u} is keeping cool so far.',
+    'We just jumped to {stake} on question {n}. One right call keeps the streak alive.'
+  ],
+  nearSafe: [
+    'One more right answer here locks in the next safety net—{stake} is on the line, and it changes the whole game.',
+    'If {u} nails this for {stake}, that safety net is locked in for good.'
+  ],
+  highRisk: [
+    'Playing for {stake} feels great, unless it misses—dropping back would cost {u} {risk}.',
+    'The climb to {stake} is real, with {risk} on the line if things go sideways.'
+  ],
+  askHelp: [
+    'I am sitting on {stake} right now and really need your brain on this one.',
+    'The number just hit {stake}, so I cannot guess blindly—please help me out here.',
+    'We are playing for {stake} now, and I want to make sure I read this right.'
+  ],
+  friendStake: [
+    'Wait—{stake}?! Do not rush me, let me think through this!',
+    '{stake} is serious money! Give me a second to picture it.',
+    'Oh my, {stake}! No pressure, right?'
+  ],
+  wrapUp: [
+    'Big numbers on the board with {stake} in play—thank you, {name}, now {u} has to own the call.',
+    '{stake} makes every hint feel heavier. Thanks, {name}, let us see what {u} decides.'
+  ]
+};
+
+const KNOW_ANSWER_LINES = {
+  friend: [
+    'I know the answer, {call}! It is option {L}, {o}.',
+    'I actually know the answer to this one—go with {L}, {o}.',
+    'I know the answer, {call}, and I am feeling good about {L}, {o}.'
+  ],
+  guest: [
+    'I know the answer—I am going with {Lt}, {t}. Final answer!',
+    'I know the answer on this one. Lock in {Lt}, {t}!',
+    'I know the answer, so let us do this: {Lt}, {t}. Final answer!'
+  ]
+};
 </body>
 </html>

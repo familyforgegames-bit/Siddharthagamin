@@ -4586,5 +4586,299 @@ try{
 }catch(e){console.log('country list error',e)}
 })();
 </script>
+  <script id="mc-alarm-and-closing">
+(function(){
+if(window.__mcAlarm)return;window.__mcAlarm=1;
+var SONG='closing-song.mp3';      /* your closing song file, same folder as the game */
+var WALK_DELAY=16000;             /* ms to wait after Walk Away so the host finishes talking first */
+var $=function(i){return document.getElementById(i)};
+
+/* ---------- red alarm overlay ---------- */
+var st=document.createElement('style');
+st.textContent='#mc-alarm{position:fixed;inset:0;z-index:497;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 30%,rgba(255,0,0,.75) 100%)}#mc-alarm.on{animation:mcAl .36s steps(2) infinite}@keyframes mcAl{0%{opacity:.95}100%{opacity:.15}}';
+document.head.appendChild(st);
+var ov=document.createElement('div');ov.id='mc-alarm';document.body.appendChild(ov);
+
+/* ---------- alarm sound: siren + drone + heartbeat + boom ---------- */
+var alive=0,hb=0,auto=0,mg=null,t0=0;
+function startSound(){
+  try{
+    audioCtx.resume();var t=audioCtx.currentTime;
+    mg=audioCtx.createGain();mg.gain.value=1;mg.connect(OUT);
+    var o=audioCtx.createOscillator(),l=audioCtx.createOscillator(),lg=audioCtx.createGain(),g=audioCtx.createGain(),f=audioCtx.createBiquadFilter();
+    o.type='sawtooth';o.frequency.value=620;l.frequency.value=2.2;lg.gain.value=260;l.connect(lg);lg.connect(o.frequency);
+    f.type='lowpass';f.frequency.value=1800;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.09,t+.4);g.gain.setValueAtTime(.09,t+6);g.gain.linearRampToValueAtTime(.0001,t+8);
+    o.connect(f);f.connect(g);g.connect(mg);o.start(t);l.start(t);o.stop(t+8.2);l.stop(t+8.2);
+    var d=audioCtx.createOscillator(),dg=audioCtx.createGain();
+    d.type='sawtooth';d.frequency.setValueAtTime(55,t);d.frequency.exponentialRampToValueAtTime(110,t+7);
+    dg.gain.setValueAtTime(.0001,t);dg.gain.linearRampToValueAtTime(.12,t+1);dg.gain.linearRampToValueAtTime(.0001,t+8);
+    d.connect(dg);dg.connect(mg);d.start(t);d.stop(t+8.2);
+    try{playBoom(true)}catch(e){}
+    hb=setInterval(function(){
+      if(!alive||!mg)return;
+      [0,.2].forEach(function(dl){
+        var tt=audioCtx.currentTime+dl,h=audioCtx.createOscillator(),hg=audioCtx.createGain();
+        h.type='sine';h.frequency.setValueAtTime(80,tt);h.frequency.exponentialRampToValueAtTime(40,tt+.15);
+        hg.gain.setValueAtTime(.5,tt);hg.gain.exponentialRampToValueAtTime(.001,tt+.18);
+        h.connect(hg);hg.connect(mg);h.start(tt);h.stop(tt+.2);
+      });
+    },650);
+  }catch(e){}
+}
+
+/* ---------- 3D lights: red strobe on spotlights, LED strip and a red light ---------- */
+var red=null,M=null;
+var iv=setInterval(function(){
+  M=window.MC3D;
+  if(!M||!M.cam||!M.SPOT||typeof window.mcPost!=='function')return;
+  clearInterval(iv);
+  red=new M.T.PointLight(0xff0000,0,40);red.position.set(0,5,2);M.sc.add(red);
+  var prev=window.mcPost;
+  window.mcPost=function(n){
+    prev(n);
+    if(!alive){return}
+    var on=Math.floor(n/110)%2===0,age=(n-t0)/1000;
+    M.LED.forEach(function(m){m.material.color.setHex(on?0xff0000:0xffffff)});
+    M.SPOT.forEach(function(s,i){s.m.material.color.setHex(0xff1010);s.m.material.opacity=on?.3:.08;s.p.rotation.z=Math.sin(n/140+i)*.8});
+    red.intensity=on?3:.3;
+    if(age<2.5){M.cam.position.x+=(Math.random()-.5)*.08;M.cam.position.y+=(Math.random()-.5)*.08}
+  };
+},300);
+var spotCols=[0xffd24a,0x4ad8ff,0xff4ad8,0x7cff6a];
+function restoreLights(){
+  try{if(M&&M.SPOT)M.SPOT.forEach(function(s,i){s.m.material.color.setHex(spotCols[i%4])});if(red)red.intensity=0}catch(e){}
+}
+
+function startAlarm(){
+  if(alive)return;alive=1;t0=performance.now();
+  ov.classList.add('on');startSound();
+  clearTimeout(auto);auto=setTimeout(stopAlarm,12000);
+}
+function stopAlarm(){
+  if(!alive)return;alive=0;
+  clearInterval(hb);clearTimeout(auto);ov.classList.remove('on');
+  try{if(mg){mg.gain.setValueAtTime(mg.gain.value,audioCtx.currentTime);mg.gain.linearRampToValueAtTime(0,audioCtx.currentTime+.4)}}catch(e){}
+  mg=null;restoreLights();
+}
+
+/* ---------- closing song ---------- */
+var song=null,songTok=0;
+function stopSong(fast){
+  songTok++;var a=song;song=null;if(!a)return;
+  if(fast){try{a.pause()}catch(e){}return}
+  var v=a.volume,f=setInterval(function(){v-=.1;if(v<=0){clearInterval(f);try{a.pause()}catch(e){}}else a.volume=v},120);
+}
+function playSong(delay){
+  stopSong(true);var my=songTok;
+  setTimeout(function(){
+    if(my!==songTok)return;
+    try{
+      var a=new Audio(SONG);a.volume=.8;song=a;
+      a.addEventListener('error',function(){if(song===a)song=null});
+      var p=a.play();if(p&&p.catch)p.catch(function(){if(song===a)song=null});
+    }catch(e){}
+  },delay);
+}
+
+/* ---------- hooks ---------- */
+var hd=window.handleDefeat;
+if(typeof hd==='function')window.handleDefeat=function(){startAlarm();return hd.apply(this,arguments)};
+var sw=window.showWinnerPopup;
+if(typeof sw==='function')window.showWinnerPopup=function(title){
+  stopAlarm();var r=sw.apply(this,arguments);
+  playSong(/walked/i.test(String(title))?WALK_DELAY:700);return r;
+};
+['loadNextQuestion','beginGame','resetGameState','levelUp','toMenu','switchView'].forEach(function(n){
+  var o=window[n];
+  if(typeof o==='function')window[n]=function(){stopAlarm();stopSong(false);return o.apply(this,arguments)};
+});
+})();
+</script>
+  <script id="mc-tension">
+(function(){
+if(window.__mcTension)return;window.__mcTension=1;
+var TENSE_FROM=9;    /* tension starts at question 10 (index 9) */
+var BREAK_FROM=13;   /* off-camera water break from question 14. Use 14 for question 15 only */
+var PAUSE_MS=5000;   /* silent pause before the verdict */
+
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+var F=function(s,x){return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:m})};
+var bags={};
+function pickNR(key,arr){var b=bags[key];if(!b||!b.q.length){var q=arr.slice().sort(function(){return Math.random()-.5});if(b&&q.length>1&&q[q.length-1]===b.last)q.unshift(q.pop());b=bags[key]={q:q,last:null}}b.last=b.q.pop();return b.last}
+
+/* ---------- lines ---------- */
+var BUILD=[
+ "Oh oh... {u}, I am afraid this answer is...",
+ "Hmm... {u}, I have to be honest with you. My face is not looking very happy right now. Your answer, {L}, {t}, is...",
+ "Oh dear. Oh dear, dear, dear. {u}, I do not know how to say this. The answer is...",
+ "Oh no... Oh no, no, no. Let me look at the card again. {u}, your answer, option {L}, is...",
+ "{u}, please hold on to your chair. Your answer, option {L}, is...",
+ "I really did not want to be the one to tell you this, {u}. Option {L}, {t}, is..."];
+var OKL=[
+ "Absolutely correct!",
+ "Absolutely, one hundred percent correct, {u}! You had me worried there!",
+ "Correct! Oh, what a relief, {u}!",
+ "It is absolutely correct! Brilliant!",
+ "Yes! Absolutely correct! I almost fainted, {u}!"];
+var NERV=["Please, please, please...","Oh no, I cannot look...","I think I am going to faint...","Come on, come on, come on...","I can hear my own heartbeat..."];
+var RET=[
+ "And we are back in the studio! The water has been served, the nerves are sky high, and the answer is about to be revealed.",
+ "Welcome back, everyone. Deep breaths all around. Here we go.",
+ "Alright, the break is over. {u}, are you ready? Because I am not."];
+/* off-camera chats: [who, text, sound]  who: h = host, g = guest */
+var BRK=[
+ [["h","{u}, you have locked in option {L}. Before we find out, let us all take a deep breath. Could somebody please bring our contestant a glass of water?"],
+  ["g","Thank you so much... my mouth is completely dry.","pour"],
+  ["h","That is the tension talking. Take a sip, take your time."],
+  ["g","Okay... ahh, that is better. My hands are still shaking, though.","sip"],
+  ["h","Everyone in this studio is shaking. Even the creepers are quiet."],
+  ["g","Please do not look at me like that. I can feel you know the answer."],
+  ["h","My face is a locked chest, {u}. A locked chest."]],
+ [["h","{u}, your answer is locked in: option {L}. I think we all need a moment. Let us step away from the cameras for a short breather. Somebody, please bring our contestant some water!"],
+  ["g","Thank you, thank you. My legs feel like jelly.","pour"],
+  ["h","Take a sip. Slowly. There is no clock now, and no cameras."],
+  ["g","That is so much better. I did not realise how dry my throat was.","sip"],
+  ["h","That is what a quiet studio does. Even the audience is holding their breath."],
+  ["g","Can you at least tell me if I am close?"],
+  ["h","Not a chance, {u}. My lips are sealed."]],
+ [["h","Ladies and gentlemen, we are going off camera for a moment. {u} needs a glass of water, and I need a bigger glass!"],
+  ["g","Ha ha! At least you know the answer. I only know my heart is going boom like a creeper."],
+  ["h","Creeper? Do not say that word, I am nervous enough."],
+  ["g","Thank you for the water, it is so cold!","pour"],
+  ["h","Good. A hydrated legend is a clever legend."],
+  ["g","I changed my mind three times in my head already.","sip"],
+  ["h","Well, you only get one answer here, and you already gave it."]],
+ [["h","Let us take a short pause before the reveal. Water for our contestant, please, and maybe a chair for me!"],
+  ["g","Thank you! I can feel everybody staring at me.","pour"],
+  ["h","They are staring because they love you, {u}."],
+  ["g","My family is watching at home. I hope I make them proud.","sip"],
+  ["h","Whatever happens, you have already made them proud. Now breathe in... and out."],
+  ["g","In... and out. Okay. I am ready. I think."]],
+ [["h","{u}, one deep breath before we reveal it. Somebody bring water, please, quickly, this contestant is glowing red!"],
+  ["g","Is it that obvious? My ears are burning."],
+  ["h","Brighter than redstone. Here, have a sip."],
+  ["g","Thank you. Okay, I trust my instincts. Option {L} felt right when I said it.","pour"],
+  ["h","Trust is a powerful thing. It has carried many legends up this ladder.","sip"],
+  ["g","Then let us do this."]]];
+
+/* ---------- screen overlay ---------- */
+var st=document.createElement('style');
+st.textContent='#mc-tense{position:absolute;inset:0;z-index:40;pointer-events:none;opacity:0;transition:opacity .6s;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff}'
++'#mc-tense.v{opacity:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 25%,rgba(0,0,0,.88) 100%);animation:mcTv 1.1s ease-in-out infinite alternate}'
++'@keyframes mcTv{from{filter:brightness(1)}to{filter:brightness(.55)}}'
++'#mc-tense.b{opacity:1;background:#05080f}'
++'#mc-tense .bk{display:none;flex-direction:column;align-items:center;gap:2vh;padding:0 8%}'
++'#mc-tense.b .bk{display:flex}'
++'#mc-tense .ic{font-size:clamp(40px,10vh,110px)}'
++'#mc-tense .ti{font:clamp(12px,2.4vh,26px) "Press Start 2P",monospace;color:#ffb703}'
++'#mc-tense .su{font:700 clamp(14px,2.4vh,26px) Rajdhani,sans-serif;color:#9ad7ff}'
++'#mc-tense .cp{margin-top:2vh;max-width:90%;padding:1.2vh 2vw;border:3px solid #ffb703;border-radius:10px;background:rgba(0,0,0,.75);font:700 clamp(15px,2.6vh,30px)/1.3 Rajdhani,sans-serif}'
++'#mc-tense .cp b{display:block;font:clamp(8px,1.3vh,12px) "Press Start 2P",monospace;margin-bottom:.6vh;color:#4ad8ff}';
+document.head.appendChild(st);
+var ov=null;
+function build(){
+ if(ov&&ov.isConnected)return ov;
+ var stage=$('studio-stage-container');if(!stage)return null;
+ ov=document.createElement('div');ov.id='mc-tense';
+ ov.innerHTML='<div class="bk"><div class="ic">\uD83D\uDCA7</div><div class="ti">OFF CAMERA</div><div class="su">A short breather before the reveal</div><div class="cp"><b></b><span></span></div></div>';
+ stage.appendChild(ov);return ov;
+}
+function showV(){var o=build();if(o){o.classList.remove('b');o.classList.add('v')}}
+function showB(){var o=build();if(o){o.classList.remove('v');o.classList.add('b')}}
+function hideO(){if(ov){ov.classList.remove('v');ov.classList.remove('b')}}
+function setCap(w,t){if(!ov)return;var c=ov.querySelector('.cp');c.querySelector('b').textContent=w;c.querySelector('span').textContent=t}
+
+/* ---------- sounds ---------- */
+var snd=null;
+function thump(mg){[0,.2].forEach(function(dl){var tt=audioCtx.currentTime+dl,h=audioCtx.createOscillator(),g=audioCtx.createGain();h.type='sine';h.frequency.setValueAtTime(80,tt);h.frequency.exponentialRampToValueAtTime(40,tt+.15);g.gain.setValueAtTime(.5,tt);g.gain.exponentialRampToValueAtTime(.001,tt+.18);h.connect(g);g.connect(mg);h.start(tt);h.stop(tt+.2)})}
+function tenseOn(sec){
+ tenseOff();
+ try{
+  audioCtx.resume();var t=audioCtx.currentTime,mg=audioCtx.createGain();mg.gain.value=1;mg.connect(OUT);
+  var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';o.frequency.setValueAtTime(70,t);o.frequency.exponentialRampToValueAtTime(260,t+sec);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.07,t+sec*.9);g.gain.linearRampToValueAtTime(.0001,t+sec+.1);
+  o.connect(g);g.connect(mg);o.start(t);o.stop(t+sec+.2);
+  var me={mg:mg,run:1},start=performance.now();snd=me;
+  (function beat(){if(!me.run)return;try{thump(mg)}catch(e){}var k=Math.min(1,(performance.now()-start)/(sec*1000));setTimeout(beat,900-420*k)})();
+ }catch(e){}
+}
+function tenseOff(){var s=snd;snd=null;if(!s)return;s.run=0;try{s.mg.gain.setValueAtTime(s.mg.gain.value,audioCtx.currentTime);s.mg.gain.linearRampToValueAtTime(0,audioCtx.currentTime+.3)}catch(e){}}
+function ping(f,at){var o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.08,at);g.gain.exponentialRampToValueAtTime(.001,at+.25);o.connect(g);g.connect(OUT);o.start(at);o.stop(at+.3)}
+function sfx(k){
+ try{
+  audioCtx.resume();var t=audioCtx.currentTime;
+  if(k==='pour'){
+   var n=audioCtx.createBufferSource();n.buffer=noiseBuf();var bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.Q.value=3;
+   bp.frequency.setValueAtTime(1800,t);bp.frequency.linearRampToValueAtTime(3200,t+1.2);
+   var g=audioCtx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.12,t+.2);g.gain.linearRampToValueAtTime(.0001,t+1.3);
+   n.connect(bp);bp.connect(g);g.connect(OUT);n.start(t,0,1.4);ping(2400,t+1.3);ping(3100,t+1.45);
+  }else if(k==='sip'){
+   [0,.28,.56].forEach(function(d){var o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(220,t+d);o.frequency.exponentialRampToValueAtTime(110,t+d+.12);g.gain.setValueAtTime(.12,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+.14);o.connect(g);g.connect(OUT);o.start(t+d);o.stop(t+d+.16)});
+  }
+ }catch(e){}
+}
+
+/* ---------- sequences ---------- */
+var cur=0,doneFor=null;
+function clean(){hideO();tenseOff();window.mcCamForce=null}
+function run(steps,tok,done,x,showCap){
+ var i=0;
+ (function nx(){
+  if(tok!==cur)return;
+  if(i>=steps.length)return done&&done();
+  var s=steps[i++],w=s[0],t=F(s[1],x);
+  if(s[2])sfx(s[2]);
+  if(showCap)setCap(w==='h'?'HOST SIDDHARTHA':x.u.toUpperCase(),t);
+  var go=function(){setTimeout(nx,250)};
+  if(w==='h')speakTextHuman(t,null,go);else speakAs('guest',t,go);
+ })();
+}
+function waterBreak(tok,x,next){
+ showB();window.mcCamForce=null;
+ run(pickNR('brk',BRK),tok,function(){
+  hideO();
+  setTimeout(function(){
+   if(tok!==cur)return;
+   speakTextHuman(F(pickNR('ret',RET),x),null,function(){if(tok===cur)next()});
+  },700);
+ },x,true);
+}
+function scary(tok,x,ok,go){
+ window.mcCamForce='h';
+ speakTextHuman(F(pickNR('bld',BUILD),x),null,function(){
+  if(tok!==cur)return;
+  window.mcCamForce='g';showV();tenseOn(PAUSE_MS/1000);
+  if(Math.random()<.6)setTimeout(function(){if(tok===cur)speakAs('guest',pickNR('nrv',NERV),function(){})},1500);
+  setTimeout(function(){
+   if(tok!==cur)return;
+   hideO();tenseOff();window.mcCamForce='h';
+   if(ok)speakTextHuman(F(pickNR('okl',OKL),x),null,function(){if(tok===cur){window.mcCamForce=null;go()}});
+   else{window.mcCamForce=null;go()}
+  },PAUSE_MS);
+ });
+}
+
+/* ---------- hook into the reveal ---------- */
+var _rv=window.reveal;
+if(typeof _rv==='function')window.reveal=function(sel){
+ var self=this,a=arguments;
+ if(!currentQ||doneFor===currentQ||currentQuestionIdx<TENSE_FROM)return _rv.apply(self,a);
+ doneFor=currentQ;
+ var tok=++cur,ok=sel===currentQ.ans,x={u:username,L:'ABCD'[sel],t:currentQ.opts[sel]};
+ var go=function(){if(tok!==cur)return;clean();_rv.apply(self,a)};
+ if(currentQuestionIdx>=BREAK_FROM)waterBreak(tok,x,function(){scary(tok,x,ok,go)});
+ else scary(tok,x,ok,go);
+};
+
+/* stop everything if the game is reset or the player leaves */
+['resetGameState','toMenu','beginGame','levelUp','switchView'].forEach(function(n){
+ var o=window[n];
+ if(typeof o==='function')window[n]=function(){cur++;clean();return o.apply(this,arguments)};
+});
+})();
+</script>
 </body>
 </html>

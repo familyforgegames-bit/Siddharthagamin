@@ -4311,264 +4311,6 @@ window.generateQuestion=function(){
  remember(out.key);lastQ=out.q;return out;};
 })();
 </script>
-  <script id="mc-final-fixes">
-(function(){
-if(window.__mcFinalFix)return;window.__mcFinalFix=1;
-const RESET_ON_LEVEL_UP=true;
-const $=id=>document.getElementById(id);
-const P=a=>a[Math.floor(Math.random()*a.length)];
-const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
-const F=(s,x)=>s.replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
-const wrap=(n,fn)=>{const o=window[n];if(typeof o==='function')window[n]=function(){return fn(o,this,arguments)}};
-let callTok=0,phIv=0;
-
-/* ===== 1. LIFELINES: ONE USE ONLY ===== */
-const _rl=window.resetLifelines;let allow=false;
-window.resetLifelines=function(){if(allow)_rl.apply(this,arguments)};
-const allowWrap=n=>wrap(n,(o,t,a)=>{allow=true;try{return o.apply(t,a)}finally{allow=false}});
-allowWrap('beginGame');if(RESET_ON_LEVEL_UP)allowWrap('levelUp');
-wrap('speakTextHuman',(o,t,a)=>{a=Array.prototype.slice.call(a);if(typeof a[0]==='string')a[0]=a[0].replace(/\s*And your lifelines are restored!/i,'');return o.apply(t,a)});
-['use5050','usePoll'].forEach(n=>{const id=n==='use5050'?'ll-5050':'ll-poll';wrap(n,(o,t,a)=>{const was=$(id).classList.contains('used');const r=o.apply(t,a);if(!was&&$(id).classList.contains('used'))window.__llLast=null;return r})});
-
-/* ===== 2. WALK-AWAY / FINAL-ANSWER SAFETY ===== */
-let pend=0;
-wrap('selectAnswer',(o,t,a)=>{pend=1;return o.apply(t,a)});
-wrap('reveal',(o,t,a)=>{if(currentQ&&a[0]===currentQ.ans)pend=0;return o.apply(t,a)});
-['loadNextQuestion','beginGame','resetGameState'].forEach(n=>wrap(n,(o,t,a)=>{pend=0;window.__phoneActive=0;callTok++;clearInterval(phIv);const f=$('mc-fa');if(f)f.remove();return o.apply(t,a)}));
-wrap('walkAway',(o,t,a)=>{if(pend||window.__phoneActive||$('mc-fa')||(window.MC3D&&MC3D.busy))return;return o.apply(t,a)});
-
-/* ===== 3. UPPER SCREEN: AD ONLY WHILE THE AD AUDIO PLAYS ===== */
-const NA2=window.Audio;
-window.Audio=function(src){const a=new NA2(src);try{if(/break-ad[^\/]*\.mp3/i.test(String(src||''))){a.addEventListener('playing',()=>{window.__adAudio=1});['ended','pause','error','emptied'].forEach(e=>a.addEventListener(e,()=>{window.__adAudio=0}))}}catch(e){}return a};
-window.Audio.prototype=NA2.prototype;
-let ak=0;
-const civ=setInterval(()=>{const M=window.MC3D;
- if(!M||!M.cam||typeof window.mcPost!=='function')return;
- if(!/mc-show/.test(Function.prototype.toString.call(window.mcPost)))return;
- clearInterval(civ);
- const cam=M.cam,prev=window.mcPost,T=M.T,sp=new T.Vector3(),sq=new T.Quaternion(),tp=new T.Vector3(),tq=new T.Quaternion();
- window.mcPost=function(n){
-  sp.copy(cam.position);sq.copy(cam.quaternion);
-  prev(n);
-  tp.copy(cam.position);tq.copy(cam.quaternion);
-  ak+=((window.__adAudio?1:0)-ak)*.06;
-  cam.position.copy(sp).lerp(tp,ak);
-  cam.quaternion.copy(sq).slerp(tq,ak);
- };
-},250);
-
-/* ===== 4. PHONE A FRIEND (relationship based) ===== */
-const RELS=[['wife','Wife','f'],['husband','Husband','m'],['mother','Mother','f'],['father','Father','m'],['brother','Brother','m'],['sister','Sister','f'],['son','Son','m'],['daughter','Daughter','f'],['uncle','Uncle','m'],['auntie','Auntie','f'],['teacher','Teacher',''],['friend','Friend',''],['boyfriend','Boyfriend','m'],['girlfriend','Girlfriend','f'],['teammate','Minecraft teammate','']];
-function wireSel(relId,gId){const s=$(relId);if(!s)return;s.innerHTML=optsHtml;s.onchange=()=>{const r=RELS.find(x=>x[0]===s.value);if(r&&r[2]&&$(gId))$(gId).value=r[2]}}
-wireSel('fr-rel','fr-g');
-const prof=()=>((stats[username]||{}).profile)||{};
-const pg=()=>prof().g==='f'?'f':'m';
-const getF=()=>prof().friend||null;
-const RW={teammate:'Minecraft teammate'};
-const relW=f=>f.rel==='other'?String(f.custom||'friend').toLowerCase():(RW[f.rel]||f.rel);
-const nm=f=>{const n=f.name||'';if(f.rel==='uncle'&&!/^uncle\b/i.test(n))return 'Uncle '+n;if(f.rel==='auntie'&&!/^(auntie|aunt)\b/i.test(n))return 'Auntie '+n;if(f.rel==='teacher'&&!/^teacher\b/i.test(n))return 'Teacher '+n;return n};
-const GRP={mother:'parent',father:'parent',boyfriend:'partner',girlfriend:'partner',wife:'partner',husband:'partner',brother:'sibling',sister:'sibling',son:'child',daughter:'child',uncle:'elder',auntie:'elder',teacher:'teacher'};
-const grpOf=f=>GRP[f.rel]||'peer';
-const fHe=f=>f.g==='f'?'she':'he',fHis=f=>f.g==='f'?'her':'his';
-function inv(f){const m=pg()==='m';switch(f.rel){
- case 'mother':case 'father':return m?'son':'daughter';
- case 'brother':case 'sister':return m?'brother':'sister';
- case 'son':case 'daughter':return m?'father':'mother';
- case 'uncle':case 'auntie':return m?'nephew':'niece';
- case 'teacher':return 'student';
- case 'boyfriend':case 'girlfriend':return m?'boyfriend':'girlfriend';
- case 'wife':return 'husband';case 'husband':return 'wife';
- case 'teammate':return 'Minecraft teammate';
- default:return 'friend'}}
-function addr(f){const n=f.name;switch(f.rel){
- case 'mother':return ['Mummy','Mom','Mama'];
- case 'father':return ['Papa','Dad'];
- case 'brother':return ['bro','brother'];
- case 'sister':return ['sis','sister'];
- case 'son':return ['son','buddy','champ'];
- case 'daughter':return ['sweetheart','my princess','my dear'];
- case 'uncle':case 'auntie':case 'teacher':return [nm(f)];
- case 'friend':return f.g==='f'?['my friend','bestie',n]:['bro','buddy','my friend',n];
- case 'boyfriend':case 'girlfriend':case 'wife':case 'husband':return ['babe','honey','my love'];
- case 'teammate':return ['bro','buddy',n];
- default:return [n||'my friend']}}
-function call(f){const m=pg()==='m',u=username;switch(f.rel){
- case 'mother':case 'father':return m?['son','baby','my boy','my love']:['daughter','baby','my princess','my love'];
- case 'brother':case 'sister':return m?['bro',u]:['sis',u];
- case 'son':case 'daughter':return m?['Dad','Papa']:['Mom','Mommy'];
- case 'uncle':case 'auntie':return [u,'my dear',m?'my dear nephew':'my dear niece'];
- case 'friend':return m?['bro','buddy',u]:['girl','my friend',u];
- case 'boyfriend':case 'girlfriend':case 'wife':case 'husband':return ['babe','honey','my love'];
- case 'teammate':return ['bro','buddy',u];
- default:return [u]}}
-function ctx(){const i=currentQuestionIdx,t=i>=14?4:i>=10?3:i>=5?2:i>=2?1:0,bk=i>0?prize(i-1):0,sf=guaranteedWinnings(i);
- return{i,n:i+1,lv:level,t,stake:fmt(prize(i)),bank:fmt(bk),safe:fmt(sf),risk:fmt(Math.max(0,bk-sf)),rk:Math.max(0,bk-sf),near:i%5===4,u:username}}
-const LN={'ll-5050':'fifty fifty','ll-poll':'ask the audience','ll-phone':'phone a friend'};
-const leftLL=()=>Object.keys(LN).filter(i=>!$(i).classList.contains('used')).map(i=>LN[i]);
-const lst=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
-
-const PICK=['Hello?','Hi, who is this?','Yes, hello? How can I help you?','Hello, who is calling?','Hi! Yes, speaking.'];
-const HHI=['Hi, this is Siddhartha from Who Wants to Be a Minecraft Legend!','Hello, this is Siddhartha, the host of Who Wants to Be a Minecraft Legend!','Hi there! Siddhartha here, from Who Wants to Be a Minecraft Legend!'];
-const ST=[
- ['{u} is just warming up on question {n}, playing for {stake}.','{u} has only just started the climb: question {n}, worth {stake}.'],
- ['{u} is on question {n} for {stake}, and the game is starting to heat up.','Things are warming up! {u} is playing for {stake} on question {n}.'],
- ['{u} has already passed a safety net and is playing for {stake} on question {n}. The pressure is on!','{u} is doing brilliantly, {bank} banked, and now playing for {stake}.'],
- ['This is getting serious! {u} is playing for {stake}, and the studio is completely silent.','{u} has climbed all the way to {stake}! The tension in this studio is unbelievable.'],
- ['This is the big one! {u} is playing for one million dollars, and the whole studio is holding its breath.','One million dollars is on the line! {u} has come this far, and this is the final question of the level.']];
-const ASK=['You will have thirty seconds to answer, and the clock starts as soon as the question has been read.','You will have exactly thirty seconds, starting when the question has been read.'];
-const AFT=[
- ['Oh, really? On a quiz show? How exciting! Okay, I am ready.','Oh my, how wonderful! Yes, I am ready, go ahead.'],
- ['Oh how exciting! Question {n} already? Okay, I am listening.','That sounds great! I will do my best.'],
- ['Wow, {bank} already? That is amazing! Okay, I will try my best.','Oh my, {u} is doing so well! Okay, I am listening carefully.'],
- ['Oh my goodness, {stake}?! My hands are shaking! Okay, I will do my best.','{stake}? No pressure at all, right? Okay, I am listening.'],
- ['One million dollars?! Oh my goodness! Please, I am listening, go ahead!','A million?! Okay, breathe. I am ready, go ahead.']];
-const GREET={
- parent:['Hi {call}! It is so lovely to hear your voice!','Hello {call}! I am so proud of you!','Hi {call}! How are you doing?'],
- partner:['Hi {call}! It is so good to hear you!','Hello {call}! I am so proud of you!'],
- sibling:['Hey {call}! What is up?','Hi {call}! Look at you, on a quiz show!'],
- child:['Hi {call}! Are you winning?','Hello {call}! I am so excited!'],
- elder:['Hello {call}! How lovely to hear from you!','Hi {call}! What a nice surprise!'],
- teacher:['Hello {call}! What a nice surprise!','Hi {call}! How are you?'],
- peer:['Hey {call}! What is up?','Hi {call}! Are you on the show right now? Awesome!']};
-const TP=['I need a quick hand!','It is for {stake}, I really need your help!','This one is for {stake}. Please listen carefully!','Please help me, {stake} is on the line, and we only have thirty seconds!','This is for one million dollars! Listen carefully, please!'];
-const WISH={
- parent:['Good luck, {call}, I love you!','You can do it, {call}! I am so proud of you. Love you!'],
- partner:['Good luck, {call}! I love you!','You can do it, {call}! Love you!'],
- sibling:['Good luck, {call}! You have got this!','You can do it, {call}! Go win it!'],
- child:['Good luck, {call}! I love you!','You can do it, {call}! I am so proud of you!'],
- elder:['Good luck, {call}! You can do it.','Good luck, my dear! I am proud of you.'],
- teacher:['Good luck, {u}! I believe in you.','You can do it, {u}! I am proud of you.'],
- peer:['Good luck, {call}! Go get it!','You can do it, {call}! Good luck!']};
-const BYE={
- parent:['Thank you {a}! Love you too. Bye!','Okay {a}, thank you so much! Love you. Bye bye!'],
- partner:['Thank you {a}! Love you too. Bye!','Okay {a}, thank you! Love you. Bye bye!'],
- sibling:['Thanks {a}! See you later. Bye!','Thanks {a}, you are the best! Bye!'],
- child:['Thank you {a}! Love you too. Bye!','Thanks {a}! Love you. Bye bye!'],
- elder:['Thank you {a}! Bye bye!','Thank you so much {a}! Bye!'],
- teacher:['Thank you {a}! Goodbye!','Thank you {a}, I will do my best! Goodbye!'],
- peer:['Thanks {a}! Talk soon. Bye!','Thanks {a}, you are a legend! Bye!']};
-const THX=[
- ['Thank you {name}, that was a quick and helpful call!','Thanks {name}, and goodbye!'],
- ['Thank you {name}, that was helpful! Goodbye!','Great call, thanks {name}!'],
- ['Thank you {name}! {u} has {bank} banked, so every word counts. Goodbye!','Thanks {name}, that was a big help with {stake} on the line!'],
- ['Thank you {name}! I could hear the nerves in that call. {u}, over to you!','Thanks {name}! {stake} is riding on this, so {u} has to decide very carefully now.'],
- ['Thank you {name}! One million dollars, and the line goes quiet. {u}, the final decision is yours!','Thanks {name}! That was a call worth a million dollars. {u}, the decision is yours now!']];
-const DL={
- s:['Since my {rel} is so certain, I will go with {pos} answer.','My {rel} sounded very sure, so I trust {pos} advice.'],
- u:['My {rel} is not completely sure, so I will mix {pos} opinion with my own feeling.'],
- d:['My {rel} was torn between two answers too, so this is getting tricky. I will go with my gut feeling.'],
- n:['My {rel} could not help this time, so it is up to me now. Let me think carefully.']};
-
-function answerTxt(md,L,o,alt,f){const x={call:P(call(f)),L,o,alt};
- if(md==='n')return F(P(['{call}, I wish I could help you, but this question seems difficult for me. I am so sorry.','Oh {call}, I really wish I could help, but I have no idea about this one. I am so sorry.','{call}, I am sorry, this question seems too difficult for me, and I cannot give you a safe answer.']),x);
- if(md==='s')return F(P(['{call}, I am quite sure the answer is option {L}, {o}.','Oh, I know this one, {call}! It is option {L}, {o}. I am quite sure.','Listen {call}, it is option {L}, {o}. I am confident about it.']),x);
- if(md==='u')return F(P(['{call}, I am not fully sure, and I am sorry if I am wrong, but I feel option {L}, {o}, might be the answer.','Oh dear, I am a little confused. I am sorry, {call}, but I think it could be option {L}, {o}.']),x);
- return F(P(['{call}, I am sorry, this one is tough. I am torn between {L} and {alt}. If I have to choose, I would say {L}, but please do not blame me if I am wrong.','Oh {call}, I am so confused. It could be {L} or {alt}. I would go with {L}, but I am sorry, I am not sure at all.']),x)}
-
-function askFriend(ok,cancel){
- showOv(`<h2>\uD83D\uDCDE WHO WILL YOU PHONE?</h2><p>Choose the person you will call for Phone a Friend.</p><select id="ov-rel" class="ovf">${optsHtml}</select><input id="ov-name" class="ovf" placeholder="Their name"><select id="ov-g" class="ovf"><option value="m">Male</option><option value="f">Female</option></select><button id="ov-save">SAVE &amp; CALL</button><button class="ghost" id="ov-cancel">CANCEL</button>`);
- wireSel('ov-rel','ov-g');
- $('ov-cancel').onclick=()=>{hideOv();if(cancel)cancel()};
- $('ov-save').onclick=()=>{const rel=$('ov-rel').value,n=$('ov-name').value.trim();
-  if(!rel)return toast('Please choose who you will phone');if(!n)return toast('Please type their name');
-  const u=stats[username]=stats[username]||{};u.profile=u.profile||{};u.profile.friend={rel,name:n,g:$('ov-g').value||'m',custom:''};sv();hideOv();ok()}}
-window.changeFriend=()=>askFriend(()=>toast('Phone a Friend contact saved'),()=>{});
-const vm=$('view-modes');if(vm&&!$('mc-chgfr')){const d=document.createElement('div');d.id='mc-chgfr';d.className='mode-card';d.onclick=()=>window.changeFriend();d.innerHTML='<div class="mode-title" style="font-size:12px">\uD83D\uDCDE CHANGE WHO I PHONE</div>';vm.appendChild(d)}
-
-window.usePhone=function(){
- const b=$('ll-phone');
- if(b.classList.contains('used')||!currentQ||qLocked||OV.classList.contains('on'))return;
- if(!allRev()){toast('Wait until all options are read!');return}
- const f=getF();
- if(!f){pauseT();return askFriend(()=>window.usePhone(),()=>resumeT())}
- if(!llOk('ll-phone'))return;
- window.__phoneActive=1;
- document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='none');
- const c=ctx(),rel=relW(f),fnm=nm(f),U=username,tok=++callTok;
- const GL=[
-  ['Just to be safe, let me phone a friend. I will call my {rel}.','Let me use a lifeline early and call my {rel}.'],
-  ['This one is tricky. Let me phone a friend. I will call my {rel}.','I think my {rel} can help here. Let me make a call.'],
-  ['This is a big question, so I will call my {rel}, {fn}. I need a second opinion.','With {stake} at stake, I want my {rel} on the line.'],
-  ['I cannot afford a mistake with {stake}. I am calling my {rel}, {fn}.','My heart is racing. Please, let me call my {rel}.'],
-  ['It is a million dollars! I need my {rel}. Please call {fn}.','This is for everything. I am phoning my {rel}, {fn}, right now.']];
- const target=/^(uncle|auntie|teacher)$/.test(f.rel)?fnm:U+"'s "+rel+', '+fnm;
- const HL=c.t>=3?['Dear computer, quickly, please call {who}. Every second counts!','The tension is incredible! Dear computer, please connect us to {who}.']:['Dear computer, please call {who}.','Of course! Dear computer, please dial {who}.','Let us make the call. Dear computer, please connect us to {who}.'];
- chain([['guest',F(P(GL[c.t]),Object.assign({},c,{rel,fn:fnm}))],['host',F(P(HL),{who:target})]],()=>{
-  if(tok!==callTok)return;
-  showOv(`<h2>\uD83D\uDCDE CALLING ${esc(fnm.toUpperCase())}...</h2><div class="ring">\uD83D\uDCDE</div><p>Ring... ring...</p>`);
-  let n=0;const rg=setInterval(()=>{if(tok!==callTok){clearInterval(rg);return}playBeep(480,'sine',.25);if(++n>=3){clearInterval(rg);connect(f,tok)}},800)})};
-
-function connect(f,tok){
- const c=ctx(),v=visIdx(),U=username,m=pg()==='m',pHe=m?'he':'she',pHis=m?'his':'her';
- const fnm=nm(f),a=P(addr(f)),grp=grpOf(f),cl=()=>P(call(f)),S={md:'n',L:'',done:0,spoke:0};
- window._phq=currentQ.q+'  '+v.map(i=>'ABCD'[i]+': '+currentQ.opts[i]).join('  ');
- showOv(`<h2>\uD83D\uDCDE ${esc(fnm.toUpperCase())} (${esc(relW(f).toUpperCase())})</h2><div id="ph-who" style="color:#9ad7ff;font:11px 'Press Start 2P',monospace;margin:6px 0">CONNECTING...</div><div class="say" id="ph-say">...</div><div class="phq"><b>${esc(currentQ.q)}</b><br>${v.map(i=>'ABCD'[i]+': '+esc(currentQ.opts[i])).join('<br>')}</div><div class="callclk" id="ph-clk">\u23F1 30 SECONDS - STARTS AFTER THE QUESTION</div><button class="ghost" id="ph-hang">HANG UP &amp; CONTINUE</button><button class="ghost" onclick="askReal()">ASK A REAL PERSON (WhatsApp / copy)</button>`);
- const setSay=(w,t)=>{const e=$('ph-who'),s=$('ph-say');if(e)e.textContent=w==='host'?'HOST SIDDHARTHA':w==='guest'?U.toUpperCase():fnm.toUpperCase();if(s)s.innerText='"'+t+'"'};
- const live=()=>tok===callTok&&!S.done&&$('ph-say');
- const run=(steps,done)=>{let i=0;const nx=()=>{if(!live())return;if(i>=steps.length)return done&&done();const[w,t]=steps[i++];setSay(w,t);const go=()=>setTimeout(nx,200);w==='host'?speakTextHuman(t,null,go):speakAs(w,t,go)};nx()};
- $('ph-hang').onclick=()=>{if(S.done)return;callTok++;try{stopSpeech()}catch(e){}finish()};
-
- function finish(){
-  if(S.done)return;S.done=1;clearInterval(phIv);
-  const md=S.md;window.__llLast={q:currentQ,k:'h',md,L:S.L,f};
-  hideOv();
-  const line=F(P(DL[md]),{rel:relW(f),pos:fHis(f)}),l=leftLL();
-  const end=()=>{window.__phoneActive=0;document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='');resumeT()};
-  speakAs('guest',line,()=>{if(md!=='s'&&l.length)speakTextHuman(F(P(['Do not worry, {u}. You still have {l} left. Would you like to use another lifeline?','That happens! You still have {l} available.']),{u:U,l:lst(l)}),null,end);else end()})}
- function cut(){
-  if(S.done)return;callTok++;try{stopSpeech()}catch(e){}S.md='n';
-  const t=F(P(['Time is up! Thank you {name}, we have to end the call here.','That is thirty seconds, the line is closed! Thank you {name} for trying.']),{name:fnm});
-  setSay('host',t);const e=$('ph-clk');if(e)e.textContent='\uD83D\uDCF5 TIME IS UP - CALL ENDED';playBeep(300,'square',.4);
-  speakTextHuman(t,null,()=>finish())}
-
- /* what the friend will say */
- const ans=currentQ.ans,wrong=Math.random()<Math.min(.45,.06+eff()*.02)&&v.length>1,
-  say=wrong?P(v.filter(i=>i!==ans)):ans,L='ABCD'[say],o=currentQ.opts[say],
-  altI=P(v.filter(i=>i!==say)),alt='ABCD'[altI===undefined?say:altI],r=Math.min(.999,Math.random()+c.t*.015);
- const md=r>.9?'n':(!wrong&&r<.6)?'s':r<.8?'u':'d';S.md=md;S.L=L;
-
- /* host explains */
- const ex=['Wonderful!',`I have ${U}, your ${inv(f)}, with us here on the show.`,F(P(ST[c.t]),c)+(c.lv>1&&c.t>=1?' And this is already Level '+c.lv+'!':'')];
- if(c.near)ex.push('A correct answer here locks in the next safety net, so everything counts!');
- else if(c.rk>0&&c.t>=2)ex.push(F(P(['A wrong answer would cost {u} {risk}.','If this goes wrong, {u} falls back and loses {risk}.']),c));
- ex.push(`In a moment you will hear ${pHis} voice, and ${pHe} will read you the question.`);ex.push(P(ASK));ex.push(P(['Here we go!','Are you ready? Here we go!','Good luck, '+fnm+'! Here we go!']));
- const pre=[['friend',P(PICK)],['host',P(HHI)+' Am I speaking to '+fnm+'?'],['friend',P(['Yes, speaking!','Yes, this is '+fnm+'.','Yes, that is me! What is this about?'])],['host',ex.join(' ')],['friend',cap1(F(P(AFT[c.t]),c))],['guest','Hi '+a+'!'],['friend',cap1(F(P(GREET[grp]),{call:cl(),u:U}))]];
-
- run(pre,()=>{
-  const gt=cap1(a)+'! '+F(P(TP),c).replace(/^./,x=>x)+' '+currentQ.q+' '+v.map(i=>'Option '+'ABCD'[i]+', '+currentQ.opts[i]+'.').join(' ');
-  setSay('guest',gt);
-  window.__phFast=1;try{speakAs('guest',gt,startClock)}finally{window.__phFast=0}});
-
- function startClock(){
-  if(!live())return;
-  let left=30;const clk=$('ph-clk');clk.textContent='\u23F1 CALL TIME: 30';playBeep(880,'square',.15);
-  phIv=setInterval(()=>{const k=$('ph-clk');if(!live()||!k){clearInterval(phIv);return}left=Math.max(0,left-1);k.textContent='\u23F1 CALL TIME: '+left;if(left>0&&left<=7)playBeep(660,'square',.05);if(left<=0){clearInterval(phIv);if(!S.spoke)cut()}},1000);
-  setTimeout(()=>{
-   if(!live()||S.spoke)return;S.spoke=1;
-   const nerv=c.t>=3&&Math.random()<.5?F(P(['Oh my, {stake}! No pressure, right?','My heart is pounding!','Okay, deep breath.']),c)+' ':'';
-   run([['friend',nerv+answerTxt(md,L,o,alt,f)]],()=>{
-    clearInterval(phIv);const k=$('ph-clk');if(k)k.textContent='\u23F1 ANSWERED WITH '+left+' SECONDS LEFT';
-    run([['friend',cap1(F(P(WISH[grp]),{call:cl(),u:U}))],['guest',cap1(F(P(BYE[grp]),{a}))],['friend',cap1(F(P(['Okay, bye {call}!','Bye bye!','Take care, {call}! Bye!']),{call:cl()}))],['host',F(P(md==='n'?['Thank you {name} for trying, and goodbye!','Thanks {name}, no worries at all. Goodbye!']:THX[c.t]),Object.assign({},c,{name:fnm}))]],finish)})
-  },600+Math.random()*(800+c.t*1100))}
-}
-
-/* final-answer line that matches the phone call */
-const _af=window.askFinal;
-window.askFinal=function(sel,line,el){
- const R=window.__llLast;
- if(!(R&&R.q===currentQ&&R.k==='h'))return _af.apply(this,arguments);
- const Lt='ABCD'[sel],t=currentQ.opts[sel],rel=relW(R.f),he=fHe(R.f),pos=fHis(R.f),same=R.L===Lt;
- if(window._chq===currentQ){window._chq=null;return chain([['guest',`After thinking again, ${Lt}, ${t} feels right. Final answer!`]],()=>setTimeout(()=>reveal(sel),600))}
- let s;
- if(R.md==='s')s=same?`My ${rel} was so certain about it, so I trust ${pos} answer. ${Lt}, ${t}.`:`My ${rel} said ${R.L}, but my feeling says ${Lt}. ${Lt}, ${t}.`;
- else if(R.md==='n')s=`Even my ${rel} had no idea, so it is all my feeling now. ${Lt}, ${t}.`;
- else s=same?`My ${rel} leans towards ${Lt} but ${he} is not sure, and my feeling agrees a bit. ${Lt}, ${t}.`:`My ${rel} is not 100 percent sure, so I will go with my own feeling: ${Lt}, ${t}.`;
- chain([['guest',s],['host','Is that your final answer?']],()=>{
-  const p=document.createElement('div');p.id='mc-fa';p.innerHTML='<button class="y">YES, FINAL ANSWER</button><button class="n">LET ME CHANGE</button>';($('studio-stage-container')||document.body).appendChild(p);
-  p.querySelector('.y').onclick=()=>{p.remove();chain([['guest','Yes, final answer.']],()=>setTimeout(()=>reveal(sel),600))};
-  p.querySelector('.n').onclick=()=>{p.remove();window._chq=currentQ;chain([['host',P(['No problem, take your time and choose again.','Of course! You have one chance to change your answer.','Sure, think again and pick another one.'])]],()=>{document.querySelectorAll('.opt-btn').forEach(x=>{x.style.pointerEvents='';x.classList.remove('locked')});qLocked=false;resumeT()})}})};
-})();
-</script>
   <script id="mc-all-countries">
 (function(){
 var L="af:Afghanistan|al:Albania|dz:Algeria|ad:Andorra|ao:Angola|ag:Antigua and Barbuda|ar:Argentina|am:Armenia|au:Australia|at:Austria|az:Azerbaijan|bs:Bahamas|bh:Bahrain|bd:Bangladesh|bb:Barbados|by:Belarus|be:Belgium|bz:Belize|bj:Benin|bt:Bhutan|bo:Bolivia|ba:Bosnia and Herzegovina|bw:Botswana|br:Brazil|bn:Brunei|bg:Bulgaria|bf:Burkina Faso|bi:Burundi|cv:Cabo Verde|kh:Cambodia|cm:Cameroon|ca:Canada|cf:Central African Republic|td:Chad|cl:Chile|cn:China|co:Colombia|km:Comoros|cg:Congo|cd:DR Congo|cr:Costa Rica|ci:Cote d'Ivoire|hr:Croatia|cu:Cuba|cy:Cyprus|cz:Czechia|dk:Denmark|dj:Djibouti|dm:Dominica|do:Dominican Republic|ec:Ecuador|eg:Egypt|sv:El Salvador|gq:Equatorial Guinea|er:Eritrea|ee:Estonia|sz:Eswatini|et:Ethiopia|fj:Fiji|fi:Finland|fr:France|ga:Gabon|gm:Gambia|ge:Georgia|de:Germany|gh:Ghana|gr:Greece|gd:Grenada|gt:Guatemala|gn:Guinea|gw:Guinea-Bissau|gy:Guyana|ht:Haiti|hn:Honduras|hk:Hong Kong|hu:Hungary|is:Iceland|in:India|id:Indonesia|ir:Iran|iq:Iraq|ie:Ireland|il:Israel|it:Italy|jm:Jamaica|jp:Japan|jo:Jordan|kz:Kazakhstan|ke:Kenya|ki:Kiribati|xk:Kosovo|kw:Kuwait|kg:Kyrgyzstan|la:Laos|lv:Latvia|lb:Lebanon|ls:Lesotho|lr:Liberia|ly:Libya|li:Liechtenstein|lt:Lithuania|lu:Luxembourg|mo:Macao|mg:Madagascar|mw:Malawi|my:Malaysia|mv:Maldives|ml:Mali|mt:Malta|mh:Marshall Islands|mr:Mauritania|mu:Mauritius|mx:Mexico|fm:Micronesia|md:Moldova|mc:Monaco|mn:Mongolia|me:Montenegro|ma:Morocco|mz:Mozambique|mm:Myanmar|na:Namibia|nr:Nauru|np:Nepal|nl:Netherlands|nz:New Zealand|ni:Nicaragua|ne:Niger|ng:Nigeria|kp:North Korea|mk:North Macedonia|no:Norway|om:Oman|pk:Pakistan|pw:Palau|ps:Palestine|pa:Panama|pg:Papua New Guinea|py:Paraguay|pe:Peru|ph:Philippines|pl:Poland|pt:Portugal|pr:Puerto Rico|qa:Qatar|ro:Romania|ru:Russia|rw:Rwanda|kn:Saint Kitts and Nevis|lc:Saint Lucia|vc:Saint Vincent and the Grenadines|ws:Samoa|sm:San Marino|st:Sao Tome and Principe|sa:Saudi Arabia|sn:Senegal|rs:Serbia|sc:Seychelles|sl:Sierra Leone|sg:Singapore|sk:Slovakia|si:Slovenia|sb:Solomon Islands|so:Somalia|za:South Africa|kr:South Korea|ss:South Sudan|es:Spain|lk:Sri Lanka|sd:Sudan|sr:Suriname|se:Sweden|ch:Switzerland|sy:Syria|tw:Taiwan|tj:Tajikistan|tz:Tanzania|th:Thailand|tl:Timor-Leste|tg:Togo|to:Tonga|tt:Trinidad and Tobago|tn:Tunisia|tr:Turkey|tm:Turkmenistan|tv:Tuvalu|ug:Uganda|ua:Ukraine|ae:United Arab Emirates|gb:United Kingdom|us:United States|uy:Uruguay|uz:Uzbekistan|vu:Vanuatu|va:Vatican City|ve:Venezuela|vn:Vietnam|ye:Yemen|zm:Zambia|zw:Zimbabwe";
@@ -5205,265 +4947,6 @@ if(typeof os==='function')window.speakTextHuman=function(t){
 /* 3) INTRO: left completely alone — fanfare + normal host introduction */
 })();
 </script>
-  <script id="mc-final-fixes">
-(function(){
-if(window.__mcFinalFix)return;window.__mcFinalFix=1;
-const RESET_ON_LEVEL_UP=true;
-const $=id=>document.getElementById(id);
-const P=a=>a[Math.floor(Math.random()*a.length)];
-const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
-const F=(s,x)=>s.replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
-const wrap=(n,fn)=>{const o=window[n];if(typeof o==='function')window[n]=function(){return fn(o,this,arguments)}};
-let callTok=0,phIv=0;
-
-/* ===== 1. LIFELINES: ONE USE ONLY ===== */
-const _rl=window.resetLifelines;let allow=false;
-window.resetLifelines=function(){if(allow)_rl.apply(this,arguments)};
-const allowWrap=n=>wrap(n,(o,t,a)=>{allow=true;try{return o.apply(t,a)}finally{allow=false}});
-allowWrap('beginGame');if(RESET_ON_LEVEL_UP)allowWrap('levelUp');
-wrap('speakTextHuman',(o,t,a)=>{a=Array.prototype.slice.call(a);if(typeof a[0]==='string')a[0]=a[0].replace(/\s*And your lifelines are restored!/i,'');return o.apply(t,a)});
-['use5050','usePoll'].forEach(n=>{const id=n==='use5050'?'ll-5050':'ll-poll';wrap(n,(o,t,a)=>{const was=$(id).classList.contains('used');const r=o.apply(t,a);if(!was&&$(id).classList.contains('used'))window.__llLast=null;return r})});
-
-/* ===== 2. WALK-AWAY / FINAL-ANSWER SAFETY ===== */
-let pend=0;
-wrap('selectAnswer',(o,t,a)=>{pend=1;return o.apply(t,a)});
-wrap('reveal',(o,t,a)=>{if(currentQ&&a[0]===currentQ.ans)pend=0;return o.apply(t,a)});
-['loadNextQuestion','beginGame','resetGameState'].forEach(n=>wrap(n,(o,t,a)=>{pend=0;window.__phoneActive=0;callTok++;clearInterval(phIv);const f=$('mc-fa');if(f)f.remove();return o.apply(t,a)}));
-wrap('walkAway',(o,t,a)=>{if(pend||window.__phoneActive||$('mc-fa')||(window.MC3D&&MC3D.busy))return;return o.apply(t,a)});
-
-/* ===== 3. UPPER SCREEN: AD ONLY WHILE THE AD AUDIO PLAYS ===== */
-const NA2=window.Audio;
-window.Audio=function(src){const a=new NA2(src);try{if(/break-ad[^\/]*\.mp3/i.test(String(src||''))){a.addEventListener('playing',()=>{window.__adAudio=1});['ended','pause','error','emptied'].forEach(e=>a.addEventListener(e,()=>{window.__adAudio=0}))}}catch(e){}return a};
-window.Audio.prototype=NA2.prototype;
-let ak=0;
-const civ=setInterval(()=>{const M=window.MC3D;
- if(!M||!M.cam||typeof window.mcPost!=='function')return;
- if(!/mc-show/.test(Function.prototype.toString.call(window.mcPost)))return;
- clearInterval(civ);
- const cam=M.cam,prev=window.mcPost,T=M.T,sp=new T.Vector3(),sq=new T.Quaternion(),tp=new T.Vector3(),tq=new T.Quaternion();
- window.mcPost=function(n){
-  sp.copy(cam.position);sq.copy(cam.quaternion);
-  prev(n);
-  tp.copy(cam.position);tq.copy(cam.quaternion);
-  ak+=((window.__adAudio?1:0)-ak)*.06;
-  cam.position.copy(sp).lerp(tp,ak);
-  cam.quaternion.copy(sq).slerp(tq,ak);
- };
-},250);
-
-/* ===== 4. PHONE A FRIEND (relationship based) ===== */
-const RELS=[['mother','Mother','f'],['father','Father','m'],['brother','Brother','m'],['sister','Sister','f'],['son','Son','m'],['daughter','Daughter','f'],['uncle','Uncle','m'],['auntie','Auntie','f'],['teacher','Teacher',''],['friend','Friend',''],['boyfriend','Boyfriend','m'],['girlfriend','Girlfriend','f'],['teammate','Minecraft teammate','']];
-const optsHtml='<option value="">Choose who you will call...</option>'+RELS.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('');
-function wireSel(relId,gId){const s=$(relId);if(!s)return;s.innerHTML=optsHtml;s.onchange=()=>{const r=RELS.find(x=>x[0]===s.value);if(r&&r[2]&&$(gId))$(gId).value=r[2]}}
-wireSel('fr-rel','fr-g');
-const prof=()=>((stats[username]||{}).profile)||{};
-const pg=()=>prof().g==='f'?'f':'m';
-const getF=()=>prof().friend||null;
-const RW={teammate:'Minecraft teammate'};
-const relW=f=>f.rel==='other'?String(f.custom||'friend').toLowerCase():(RW[f.rel]||f.rel);
-const nm=f=>{const n=f.name||'';if(f.rel==='uncle'&&!/^uncle\b/i.test(n))return 'Uncle '+n;if(f.rel==='auntie'&&!/^(auntie|aunt)\b/i.test(n))return 'Auntie '+n;if(f.rel==='teacher'&&!/^teacher\b/i.test(n))return 'Teacher '+n;return n};
-const GRP={mother:'parent',father:'parent',boyfriend:'partner',girlfriend:'partner',wife:'partner',husband:'partner',brother:'sibling',sister:'sibling',son:'child',daughter:'child',uncle:'elder',auntie:'elder',teacher:'teacher'};
-const grpOf=f=>GRP[f.rel]||'peer';
-const fHe=f=>f.g==='f'?'she':'he',fHis=f=>f.g==='f'?'her':'his';
-function inv(f){const m=pg()==='m';switch(f.rel){
- case 'mother':case 'father':return m?'son':'daughter';
- case 'brother':case 'sister':return m?'brother':'sister';
- case 'son':case 'daughter':return m?'father':'mother';
- case 'uncle':case 'auntie':return m?'nephew':'niece';
- case 'teacher':return 'student';
- case 'boyfriend':case 'girlfriend':return m?'boyfriend':'girlfriend';
- case 'wife':return 'husband';case 'husband':return 'wife';
- case 'teammate':return 'Minecraft teammate';
- default:return 'friend'}}
-function addr(f){const n=f.name;switch(f.rel){
- case 'mother':return ['Mummy','Mom','Mama'];
- case 'father':return ['Papa','Dad'];
- case 'brother':return ['bro','brother'];
- case 'sister':return ['sis','sister'];
- case 'son':return ['son','buddy','champ'];
- case 'daughter':return ['sweetheart','my princess','my dear'];
- case 'uncle':case 'auntie':case 'teacher':return [nm(f)];
- case 'friend':return f.g==='f'?['my friend','bestie',n]:['bro','buddy','my friend',n];
- case 'boyfriend':case 'girlfriend':case 'wife':case 'husband':return ['babe','honey','my love'];
- case 'teammate':return ['bro','buddy',n];
- default:return [n||'my friend']}}
-function call(f){const m=pg()==='m',u=username;switch(f.rel){
- case 'mother':case 'father':return m?['son','baby','my boy','my love']:['daughter','baby','my princess','my love'];
- case 'brother':case 'sister':return m?['bro',u]:['sis',u];
- case 'son':case 'daughter':return m?['Dad','Papa']:['Mom','Mommy'];
- case 'uncle':case 'auntie':return [u,'my dear',m?'my dear nephew':'my dear niece'];
- case 'friend':return m?['bro','buddy',u]:['girl','my friend',u];
- case 'boyfriend':case 'girlfriend':case 'wife':case 'husband':return ['babe','honey','my love'];
- case 'teammate':return ['bro','buddy',u];
- default:return [u]}}
-function ctx(){const i=currentQuestionIdx,t=i>=14?4:i>=10?3:i>=5?2:i>=2?1:0,bk=i>0?prize(i-1):0,sf=guaranteedWinnings(i);
- return{i,n:i+1,lv:level,t,stake:fmt(prize(i)),bank:fmt(bk),safe:fmt(sf),risk:fmt(Math.max(0,bk-sf)),rk:Math.max(0,bk-sf),near:i%5===4,u:username}}
-const LN={'ll-5050':'fifty fifty','ll-poll':'ask the audience','ll-phone':'phone a friend'};
-const leftLL=()=>Object.keys(LN).filter(i=>!$(i).classList.contains('used')).map(i=>LN[i]);
-const lst=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
-
-const PICK=['Hello?','Hi, who is this?','Yes, hello? How can I help you?','Hello, who is calling?','Hi! Yes, speaking.'];
-const HHI=['Hi, this is Siddhartha from Who Wants to Be a Minecraft Legend!','Hello, this is Siddhartha, the host of Who Wants to Be a Minecraft Legend!','Hi there! Siddhartha here, from Who Wants to Be a Minecraft Legend!'];
-const ST=[
- ['{u} is just warming up on question {n}, playing for {stake}.','{u} has only just started the climb: question {n}, worth {stake}.'],
- ['{u} is on question {n} for {stake}, and the game is starting to heat up.','Things are warming up! {u} is playing for {stake} on question {n}.'],
- ['{u} has already passed a safety net and is playing for {stake} on question {n}. The pressure is on!','{u} is doing brilliantly, {bank} banked, and now playing for {stake}.'],
- ['This is getting serious! {u} is playing for {stake}, and the studio is completely silent.','{u} has climbed all the way to {stake}! The tension in this studio is unbelievable.'],
- ['This is the big one! {u} is playing for one million dollars, and the whole studio is holding its breath.','One million dollars is on the line! {u} has come this far, and this is the final question of the level.']];
-const ASK=['You will have thirty seconds to answer, and the clock starts as soon as the question has been read.','You will have exactly thirty seconds, starting when the question has been read.'];
-const AFT=[
- ['Oh, really? On a quiz show? How exciting! Okay, I am ready.','Oh my, how wonderful! Yes, I am ready, go ahead.'],
- ['Oh how exciting! Question {n} already? Okay, I am listening.','That sounds great! I will do my best.'],
- ['Wow, {bank} already? That is amazing! Okay, I will try my best.','Oh my, {u} is doing so well! Okay, I am listening carefully.'],
- ['Oh my goodness, {stake}?! My hands are shaking! Okay, I will do my best.','{stake}? No pressure at all, right? Okay, I am listening.'],
- ['One million dollars?! Oh my goodness! Please, I am listening, go ahead!','A million?! Okay, breathe. I am ready, go ahead.']];
-const GREET={
- parent:['Hi {call}! It is so lovely to hear your voice!','Hello {call}! I am so proud of you!','Hi {call}! How are you doing?'],
- partner:['Hi {call}! It is so good to hear you!','Hello {call}! I am so proud of you!'],
- sibling:['Hey {call}! What is up?','Hi {call}! Look at you, on a quiz show!'],
- child:['Hi {call}! Are you winning?','Hello {call}! I am so excited!'],
- elder:['Hello {call}! How lovely to hear from you!','Hi {call}! What a nice surprise!'],
- teacher:['Hello {call}! What a nice surprise!','Hi {call}! How are you?'],
- peer:['Hey {call}! What is up?','Hi {call}! Are you on the show right now? Awesome!']};
-const TP=['I need a quick hand!','It is for {stake}, I really need your help!','This one is for {stake}. Please listen carefully!','Please help me, {stake} is on the line, and we only have thirty seconds!','This is for one million dollars! Listen carefully, please!'];
-const WISH={
- parent:['Good luck, {call}, I love you!','You can do it, {call}! I am so proud of you. Love you!'],
- partner:['Good luck, {call}! I love you!','You can do it, {call}! Love you!'],
- sibling:['Good luck, {call}! You have got this!','You can do it, {call}! Go win it!'],
- child:['Good luck, {call}! I love you!','You can do it, {call}! I am so proud of you!'],
- elder:['Good luck, {call}! You can do it.','Good luck, my dear! I am proud of you.'],
- teacher:['Good luck, {u}! I believe in you.','You can do it, {u}! I am proud of you.'],
- peer:['Good luck, {call}! Go get it!','You can do it, {call}! Good luck!']};
-const BYE={
- parent:['Thank you {a}! Love you too. Bye!','Okay {a}, thank you so much! Love you. Bye bye!'],
- partner:['Thank you {a}! Love you too. Bye!','Okay {a}, thank you! Love you. Bye bye!'],
- sibling:['Thanks {a}! See you later. Bye!','Thanks {a}, you are the best! Bye!'],
- child:['Thank you {a}! Love you too. Bye!','Thanks {a}! Love you. Bye bye!'],
- elder:['Thank you {a}! Bye bye!','Thank you so much {a}! Bye!'],
- teacher:['Thank you {a}! Goodbye!','Thank you {a}, I will do my best! Goodbye!'],
- peer:['Thanks {a}! Talk soon. Bye!','Thanks {a}, you are a legend! Bye!']};
-const THX=[
- ['Thank you {name}, that was a quick and helpful call!','Thanks {name}, and goodbye!'],
- ['Thank you {name}, that was helpful! Goodbye!','Great call, thanks {name}!'],
- ['Thank you {name}! {u} has {bank} banked, so every word counts. Goodbye!','Thanks {name}, that was a big help with {stake} on the line!'],
- ['Thank you {name}! I could hear the nerves in that call. {u}, over to you!','Thanks {name}! {stake} is riding on this, so {u} has to decide very carefully now.'],
- ['Thank you {name}! One million dollars, and the line goes quiet. {u}, the final decision is yours!','Thanks {name}! That was a call worth a million dollars. {u}, the decision is yours now!']];
-const DL={
- s:['Since my {rel} is so certain, I will go with {pos} answer.','My {rel} sounded very sure, so I trust {pos} advice.'],
- u:['My {rel} is not completely sure, so I will mix {pos} opinion with my own feeling.'],
- d:['My {rel} was torn between two answers too, so this is getting tricky. I will go with my gut feeling.'],
- n:['My {rel} could not help this time, so it is up to me now. Let me think carefully.']};
-
-function answerTxt(md,L,o,alt,f){const x={call:P(call(f)),L,o,alt};
- if(md==='n')return F(P(['{call}, I wish I could help you, but this question seems difficult for me. I am so sorry.','Oh {call}, I really wish I could help, but I have no idea about this one. I am so sorry.','{call}, I am sorry, this question seems too difficult for me, and I cannot give you a safe answer.']),x);
- if(md==='s')return F(P(['{call}, I am quite sure the answer is option {L}, {o}.','Oh, I know this one, {call}! It is option {L}, {o}. I am quite sure.','Listen {call}, it is option {L}, {o}. I am confident about it.']),x);
- if(md==='u')return F(P(['{call}, I am not fully sure, and I am sorry if I am wrong, but I feel option {L}, {o}, might be the answer.','Oh dear, I am a little confused. I am sorry, {call}, but I think it could be option {L}, {o}.']),x);
- return F(P(['{call}, I am sorry, this one is tough. I am torn between {L} and {alt}. If I have to choose, I would say {L}, but please do not blame me if I am wrong.','Oh {call}, I am so confused. It could be {L} or {alt}. I would go with {L}, but I am sorry, I am not sure at all.']),x)}
-
-function askFriend(ok,cancel){
- showOv(`<h2>\uD83D\uDCDE WHO WILL YOU PHONE?</h2><p>Choose the person you will call for Phone a Friend.</p><select id="ov-rel" class="ovf">${optsHtml}</select><input id="ov-name" class="ovf" placeholder="Their name"><select id="ov-g" class="ovf"><option value="m">Male</option><option value="f">Female</option></select><button id="ov-save">SAVE &amp; CALL</button><button class="ghost" id="ov-cancel">CANCEL</button>`);
- wireSel('ov-rel','ov-g');
- $('ov-cancel').onclick=()=>{hideOv();if(cancel)cancel()};
- $('ov-save').onclick=()=>{const rel=$('ov-rel').value,n=$('ov-name').value.trim();
-  if(!rel)return toast('Please choose who you will phone');if(!n)return toast('Please type their name');
-  const u=stats[username]=stats[username]||{};u.profile=u.profile||{};u.profile.friend={rel,name:n,g:$('ov-g').value||'m',custom:''};sv();hideOv();ok()}}
-window.changeFriend=()=>askFriend(()=>toast('Phone a Friend contact saved'),()=>{});
-const vm=$('view-modes');if(vm&&!$('mc-chgfr')){const d=document.createElement('div');d.id='mc-chgfr';d.className='mode-card';d.onclick=()=>window.changeFriend();d.innerHTML='<div class="mode-title" style="font-size:12px">\uD83D\uDCDE CHANGE WHO I PHONE</div>';vm.appendChild(d)}
-
-window.usePhone=function(){
- const b=$('ll-phone');
- if(b.classList.contains('used')||!currentQ||qLocked||OV.classList.contains('on'))return;
- if(!allRev()){toast('Wait until all options are read!');return}
- const f=getF();
- if(!f){pauseT();return askFriend(()=>window.usePhone(),()=>resumeT())}
- if(!llOk('ll-phone'))return;
- window.__phoneActive=1;
- document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='none');
- const c=ctx(),rel=relW(f),fnm=nm(f),U=username,tok=++callTok;
- const GL=[
-  ['Just to be safe, let me phone a friend. I will call my {rel}.','Let me use a lifeline early and call my {rel}.'],
-  ['This one is tricky. Let me phone a friend. I will call my {rel}.','I think my {rel} can help here. Let me make a call.'],
-  ['This is a big question, so I will call my {rel}, {fn}. I need a second opinion.','With {stake} at stake, I want my {rel} on the line.'],
-  ['I cannot afford a mistake with {stake}. I am calling my {rel}, {fn}.','My heart is racing. Please, let me call my {rel}.'],
-  ['It is a million dollars! I need my {rel}. Please call {fn}.','This is for everything. I am phoning my {rel}, {fn}, right now.']];
- const target=/^(uncle|auntie|teacher)$/.test(f.rel)?fnm:U+"'s "+rel+', '+fnm;
- const HL=c.t>=3?['Dear computer, quickly, please call {who}. Every second counts!','The tension is incredible! Dear computer, please connect us to {who}.']:['Dear computer, please call {who}.','Of course! Dear computer, please dial {who}.','Let us make the call. Dear computer, please connect us to {who}.'];
- chain([['guest',F(P(GL[c.t]),Object.assign({},c,{rel,fn:fnm}))],['host',F(P(HL),{who:target})]],()=>{
-  if(tok!==callTok)return;
-  showOv(`<h2>\uD83D\uDCDE CALLING ${esc(fnm.toUpperCase())}...</h2><div class="ring">\uD83D\uDCDE</div><p>Ring... ring...</p>`);
-  let n=0;const rg=setInterval(()=>{if(tok!==callTok){clearInterval(rg);return}playBeep(480,'sine',.25);if(++n>=3){clearInterval(rg);connect(f,tok)}},800)})};
-
-function connect(f,tok){
- const c=ctx(),v=visIdx(),U=username,m=pg()==='m',pHe=m?'he':'she',pHis=m?'his':'her';
- const fnm=nm(f),a=P(addr(f)),grp=grpOf(f),cl=()=>P(call(f)),S={md:'n',L:'',done:0,spoke:0};
- window._phq=currentQ.q+'  '+v.map(i=>'ABCD'[i]+': '+currentQ.opts[i]).join('  ');
- showOv(`<h2>\uD83D\uDCDE ${esc(fnm.toUpperCase())} (${esc(relW(f).toUpperCase())})</h2><div id="ph-who" style="color:#9ad7ff;font:11px 'Press Start 2P',monospace;margin:6px 0">CONNECTING...</div><div class="say" id="ph-say">...</div><div class="phq"><b>${esc(currentQ.q)}</b><br>${v.map(i=>'ABCD'[i]+': '+esc(currentQ.opts[i])).join('<br>')}</div><div class="callclk" id="ph-clk">\u23F1 30 SECONDS - STARTS AFTER THE QUESTION</div><button class="ghost" id="ph-hang">HANG UP &amp; CONTINUE</button><button class="ghost" onclick="askReal()">ASK A REAL PERSON (WhatsApp / copy)</button>`);
- const setSay=(w,t)=>{const e=$('ph-who'),s=$('ph-say');if(e)e.textContent=w==='host'?'HOST SIDDHARTHA':w==='guest'?U.toUpperCase():fnm.toUpperCase();if(s)s.innerText='"'+t+'"'};
- const live=()=>tok===callTok&&!S.done&&$('ph-say');
- const run=(steps,done)=>{let i=0;const nx=()=>{if(!live())return;if(i>=steps.length)return done&&done();const[w,t]=steps[i++];setSay(w,t);const go=()=>setTimeout(nx,200);w==='host'?speakTextHuman(t,null,go):speakAs(w,t,go)};nx()};
- $('ph-hang').onclick=()=>{if(S.done)return;callTok++;try{stopSpeech()}catch(e){}finish()};
-
- function finish(){
-  if(S.done)return;S.done=1;clearInterval(phIv);
-  const md=S.md;window.__llLast={q:currentQ,k:'h',md,L:S.L,f};
-  hideOv();
-  const line=F(P(DL[md]),{rel:relW(f),pos:fHis(f)}),l=leftLL();
-  const end=()=>{window.__phoneActive=0;document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='');resumeT()};
-  speakAs('guest',line,()=>{if(md!=='s'&&l.length)speakTextHuman(F(P(['Do not worry, {u}. You still have {l} left. Would you like to use another lifeline?','That happens! You still have {l} available.']),{u:U,l:lst(l)}),null,end);else end()})}
- function cut(){
-  if(S.done)return;callTok++;try{stopSpeech()}catch(e){}S.md='n';
-  const t=F(P(['Time is up! Thank you {name}, we have to end the call here.','That is thirty seconds, the line is closed! Thank you {name} for trying.']),{name:fnm});
-  setSay('host',t);const e=$('ph-clk');if(e)e.textContent='\uD83D\uDCF5 TIME IS UP - CALL ENDED';playBeep(300,'square',.4);
-  speakTextHuman(t,null,()=>finish())}
-
- /* what the friend will say */
- const ans=currentQ.ans,wrong=Math.random()<Math.min(.45,.06+eff()*.02)&&v.length>1,
-  say=wrong?P(v.filter(i=>i!==ans)):ans,L='ABCD'[say],o=currentQ.opts[say],
-  altI=P(v.filter(i=>i!==say)),alt='ABCD'[altI===undefined?say:altI],r=Math.min(.999,Math.random()+c.t*.015);
- const md=r>.9?'n':(!wrong&&r<.6)?'s':r<.8?'u':'d';S.md=md;S.L=L;
-
- /* host explains */
- const ex=['Wonderful!',`I have ${U}, your ${inv(f)}, with us here on the show.`,F(P(ST[c.t]),c)+(c.lv>1&&c.t>=1?' And this is already Level '+c.lv+'!':'')];
- if(c.near)ex.push('A correct answer here locks in the next safety net, so everything counts!');
- else if(c.rk>0&&c.t>=2)ex.push(F(P(['A wrong answer would cost {u} {risk}.','If this goes wrong, {u} falls back and loses {risk}.']),c));
- ex.push(`In a moment you will hear ${pHis} voice, and ${pHe} will read you the question.`);ex.push(P(ASK));ex.push(P(['Here we go!','Are you ready? Here we go!','Good luck, '+fnm+'! Here we go!']));
- const pre=[['friend',P(PICK)],['host',P(HHI)+' Am I speaking to '+fnm+'?'],['friend',P(['Yes, speaking!','Yes, this is '+fnm+'.','Yes, that is me! What is this about?'])],['host',ex.join(' ')],['friend',cap1(F(P(AFT[c.t]),c))],['guest','Hi '+a+'!'],['friend',cap1(F(P(GREET[grp]),{call:cl(),u:U}))]];
-
- run(pre,()=>{
-  const gt=cap1(a)+'! '+F(P(TP),c).replace(/^./,x=>x)+' '+currentQ.q+' '+v.map(i=>'Option '+'ABCD'[i]+', '+currentQ.opts[i]+'.').join(' ');
-  setSay('guest',gt);
-  window.__phFast=1;try{speakAs('guest',gt,startClock)}finally{window.__phFast=0}});
-
- function startClock(){
-  if(!live())return;
-  let left=30;const clk=$('ph-clk');clk.textContent='\u23F1 CALL TIME: 30';playBeep(880,'square',.15);
-  phIv=setInterval(()=>{const k=$('ph-clk');if(!live()||!k){clearInterval(phIv);return}left=Math.max(0,left-1);k.textContent='\u23F1 CALL TIME: '+left;if(left>0&&left<=7)playBeep(660,'square',.05);if(left<=0){clearInterval(phIv);if(!S.spoke)cut()}},1000);
-  setTimeout(()=>{
-   if(!live()||S.spoke)return;S.spoke=1;
-   const nerv=c.t>=3&&Math.random()<.5?F(P(['Oh my, {stake}! No pressure, right?','My heart is pounding!','Okay, deep breath.']),c)+' ':'';
-   run([['friend',nerv+answerTxt(md,L,o,alt,f)]],()=>{
-    clearInterval(phIv);const k=$('ph-clk');if(k)k.textContent='\u23F1 ANSWERED WITH '+left+' SECONDS LEFT';
-    run([['friend',cap1(F(P(WISH[grp]),{call:cl(),u:U}))],['guest',cap1(F(P(BYE[grp]),{a}))],['friend',cap1(F(P(['Okay, bye {call}!','Bye bye!','Take care, {call}! Bye!']),{call:cl()}))],['host',F(P(md==='n'?['Thank you {name} for trying, and goodbye!','Thanks {name}, no worries at all. Goodbye!']:THX[c.t]),Object.assign({},c,{name:fnm}))]],finish)})
-  },600+Math.random()*(800+c.t*1100))}
-}
-
-/* final-answer line that matches the phone call */
-const _af=window.askFinal;
-window.askFinal=function(sel,line,el){
- const R=window.__llLast;
- if(!(R&&R.q===currentQ&&R.k==='h'))return _af.apply(this,arguments);
- const Lt='ABCD'[sel],t=currentQ.opts[sel],rel=relW(R.f),he=fHe(R.f),pos=fHis(R.f),same=R.L===Lt;
- if(window._chq===currentQ){window._chq=null;return chain([['guest',`After thinking again, ${Lt}, ${t} feels right. Final answer!`]],()=>setTimeout(()=>reveal(sel),600))}
- let s;
- if(R.md==='s')s=same?`My ${rel} was so certain about it, so I trust ${pos} answer. ${Lt}, ${t}.`:`My ${rel} said ${R.L}, but my feeling says ${Lt}. ${Lt}, ${t}.`;
- else if(R.md==='n')s=`Even my ${rel} had no idea, so it is all my feeling now. ${Lt}, ${t}.`;
- else s=same?`My ${rel} leans towards ${Lt} but ${he} is not sure, and my feeling agrees a bit. ${Lt}, ${t}.`:`My ${rel} is not 100 percent sure, so I will go with my own feeling: ${Lt}, ${t}.`;
- chain([['guest',s],['host','Is that your final answer?']],()=>{
-  const p=document.createElement('div');p.id='mc-fa';p.innerHTML='<button class="y">YES, FINAL ANSWER</button><button class="n">LET ME CHANGE</button>';($('studio-stage-container')||document.body).appendChild(p);
-  p.querySelector('.y').onclick=()=>{p.remove();chain([['guest','Yes, final answer.']],()=>setTimeout(()=>reveal(sel),600))};
-  p.querySelector('.n').onclick=()=>{p.remove();window._chq=currentQ;chain([['host',P(['No problem, take your time and choose again.','Of course! You have one chance to change your answer.','Sure, think again and pick another one.'])]],()=>{document.querySelectorAll('.opt-btn').forEach(x=>{x.style.pointerEvents='';x.classList.remove('locked')});qLocked=false;resumeT()})}})};
-})();
-</script>
   const _used = new Map();
 const Pn = (key, a) => {
   if (!a || !a.length) return '';
@@ -5517,5 +5000,317 @@ const KNOW_ANSWER_LINES = {
     'I know the answer, so let us do this: {Lt}, {t}. Final answer!'
   ]
 };
+  
+<script id="mc-final-fixes">
+(function(){
+if(window.__mcFinalFix)return;window.__mcFinalFix=1;
+const RESET_ON_LEVEL_UP=true;
+const $=id=>document.getElementById(id);
+const P=a=>a[Math.floor(Math.random()*a.length)];
+const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
+/* F accepts any number of value objects, so {who}, {rel}, {name} always get filled */
+const F=(s,...xs)=>{const x=Object.assign({},...xs);return s.replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m)};
+const wrap=(n,fn)=>{const o=window[n];if(typeof o==='function')window[n]=function(){return fn(o,this,arguments)}};
+let callTok=0,phIv=0;
+
+/* no-repeat picker */
+const _used=new Map();
+const Pn=(key,a)=>{
+  if(!a||!a.length)return '';
+  if(a.length===1)return a[0];
+  const last=_used.get(key),pool=a.filter(x=>x!==last),src=pool.length?pool:a,
+        ch=src[Math.floor(Math.random()*src.length)];
+  _used.set(key,ch);return ch;
+};
+
+/* ===== NEW LINES ===== */
+const CALL_DIAL_LINES=[
+  'Alright, let us ring {who} right now.',
+  'Let us get {who} on the line, hopefully they pick up fast.',
+  'Time to dial {who} and see what they think.',
+  'Let us put {who} on speaker and hear what they have got.'
+];
+const PICKUP_ASK_LINES=[
+  'Hey {name}, it is Siddhartha from the show. Got a second?',
+  'Hi {name}, Siddhartha here on the quiz show. Are you there?',
+  'Hey {name}! Siddhartha calling from the studio. Can you help {u} out?'
+];
+const POST_CALL_GUEST_LINES={
+  agreeSure:[
+    'My {rel} is completely sure it is {Lt}, and that matches my own feeling. So {Lt}, {t}!',
+    '{Lt}, {t}. My {rel} sounded very confident, and I trust {pos} judgment. Let us go with it!',
+    'That settles it for me. My {rel} is certain about {Lt}, and I feel the same. {Lt}, {t}.',
+    'My {rel} sounded so sure, and honestly my gut says the same thing. {Lt}, {t}!'
+  ],
+  agreeNotSure:[
+    'My {rel} was not completely sure, but {pos} guess is the same as mine. So I am going with {Lt}, {t}.',
+    '{Lt}, {t}. My {rel} was a little unsure, but it matches my gut, so that gives me more confidence.',
+    'My {rel} was not certain, but we both lean towards {Lt}. I will take that. {Lt}, {t}.'
+  ],
+  disagreeUnsure:[
+    'My {rel} was not very sure, so I am going to trust my own instinct. {Lt}, {t}.',
+    'My {rel} sounded a bit confused about this one, so I will follow my feeling instead. {Lt}, {t}.',
+    'I love my {rel}, but {he} was not sure, so I am going with my gut. {Lt}, {t}.',
+    'My {rel} was not sure at all, so this one is on my instinct. {Lt}, {t}.'
+  ],
+  noHelp:[
+    'My {rel} could not really help this time, so it is down to my instinct. {Lt}, {t}.',
+    'Since my {rel} had no idea, I will trust my gut feeling. {Lt}, {t}.',
+    'No help from my {rel} this time, so I am relying on my own instinct. {Lt}, {t}.'
+  ],
+  disagreeSure:[
+    'My {rel} sounded sure about {L}, but something in my gut keeps saying {Lt}. I am sticking with my instinct: {Lt}, {t}.',
+    'I respect my {rel}, but my feeling points to {Lt}, so I will take the risk. {Lt}, {t}.'
+  ]
+};
+
+/* ===== 1. LIFELINES: ONE USE ONLY ===== */
+const _rl=window.resetLifelines;let allow=false;
+window.resetLifelines=function(){if(allow)_rl.apply(this,arguments)};
+const allowWrap=n=>wrap(n,(o,t,a)=>{allow=true;try{return o.apply(t,a)}finally{allow=false}});
+allowWrap('beginGame');if(RESET_ON_LEVEL_UP)allowWrap('levelUp');
+wrap('speakTextHuman',(o,t,a)=>{a=Array.prototype.slice.call(a);if(typeof a[0]==='string')a[0]=a[0].replace(/\s*And your lifelines are restored!/i,'');return o.apply(t,a)});
+['use5050','usePoll'].forEach(n=>{const id=n==='use5050'?'ll-5050':'ll-poll';wrap(n,(o,t,a)=>{const was=$(id).classList.contains('used');const r=o.apply(t,a);if(!was&&$(id).classList.contains('used'))window.__llLast=null;return r})});
+
+/* ===== 2. WALK-AWAY / FINAL-ANSWER SAFETY ===== */
+let pend=0;
+wrap('selectAnswer',(o,t,a)=>{pend=1;return o.apply(t,a)});
+wrap('reveal',(o,t,a)=>{if(currentQ&&a[0]===currentQ.ans)pend=0;return o.apply(t,a)});
+['loadNextQuestion','beginGame','resetGameState'].forEach(n=>wrap(n,(o,t,a)=>{pend=0;window.__phoneActive=0;callTok++;clearInterval(phIv);const f=$('mc-fa');if(f)f.remove();return o.apply(t,a)}));
+wrap('walkAway',(o,t,a)=>{if(pend||window.__phoneActive||$('mc-fa')||(window.MC3D&&MC3D.busy))return;return o.apply(t,a)});
+
+/* ===== 3. UPPER SCREEN: AD ONLY WHILE THE AD AUDIO PLAYS ===== */
+const NA2=window.Audio;
+window.Audio=function(src){const a=new NA2(src);try{if(/break-ad[^\/]*\.mp3/i.test(String(src||''))){a.addEventListener('playing',()=>{window.__adAudio=1});['ended','pause','error','emptied'].forEach(e=>a.addEventListener(e,()=>{window.__adAudio=0}))}}catch(e){}return a};
+window.Audio.prototype=NA2.prototype;
+let ak=0;
+const civ=setInterval(()=>{const M=window.MC3D;
+ if(!M||!M.cam||typeof window.mcPost!=='function')return;
+ if(!/mc-show/.test(Function.prototype.toString.call(window.mcPost)))return;
+ clearInterval(civ);
+ const cam=M.cam,prev=window.mcPost,T=M.T,sp=new T.Vector3(),sq=new T.Quaternion(),tp=new T.Vector3(),tq=new T.Quaternion();
+ window.mcPost=function(n){
+  sp.copy(cam.position);sq.copy(cam.quaternion);
+  prev(n);
+  tp.copy(cam.position);tq.copy(cam.quaternion);
+  ak+=((window.__adAudio?1:0)-ak)*.06;
+  cam.position.copy(sp).lerp(tp,ak);
+  cam.quaternion.copy(sq).slerp(tq,ak);
+ };
+},250);
+
+/* ===== 4. PHONE A FRIEND ===== */
+const RELS=[['mother','Mother','f'],['father','Father','m'],['brother','Brother','m'],['sister','Sister','f'],['son','Son','m'],['daughter','Daughter','f'],['uncle','Uncle','m'],['auntie','Auntie','f'],['teacher','Teacher',''],['friend','Friend',''],['boyfriend','Boyfriend','m'],['girlfriend','Girlfriend','f'],['teammate','Minecraft teammate','']];
+const optsHtml='<option value="">Choose who you will call...</option>'+RELS.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('');
+function wireSel(relId,gId){const s=$(relId);if(!s)return;s.innerHTML=optsHtml;s.onchange=()=>{const r=RELS.find(x=>x[0]===s.value);if(r&&r[2]&&$(gId))$(gId).value=r[2]}}
+wireSel('fr-rel','fr-g');
+const prof=()=>((stats[username]||{}).profile)||{};
+const pg=()=>prof().g==='f'?'f':'m';
+const getF=()=>prof().friend||null;
+const RW={teammate:'Minecraft teammate'};
+const relW=f=>f.rel==='other'?String(f.custom||'friend').toLowerCase():(RW[f.rel]||f.rel);
+const nm=f=>{const n=f.name||'';if(f.rel==='uncle'&&!/^uncle\b/i.test(n))return 'Uncle '+n;if(f.rel==='auntie'&&!/^(auntie|aunt)\b/i.test(n))return 'Auntie '+n;if(f.rel==='teacher'&&!/^teacher\b/i.test(n))return 'Teacher '+n;return n};
+const GRP={mother:'parent',father:'parent',boyfriend:'partner',girlfriend:'partner',wife:'partner',husband:'partner',brother:'sibling',sister:'sibling',son:'child',daughter:'child',uncle:'elder',auntie:'elder',teacher:'teacher'};
+const grpOf=f=>GRP[f.rel]||'peer';
+const fHe=f=>f.g==='f'?'she':'he',fHis=f=>f.g==='f'?'her':'his';
+function inv(f){const m=pg()==='m';switch(f.rel){
+ case 'mother':case 'father':return m?'son':'daughter';
+ case 'brother':case 'sister':return m?'brother':'sister';
+ case 'son':case 'daughter':return m?'father':'mother';
+ case 'uncle':case 'auntie':return m?'nephew':'niece';
+ case 'teacher':return 'student';
+ case 'boyfriend':case 'girlfriend':return m?'boyfriend':'girlfriend';
+ case 'wife':return 'husband';case 'husband':return 'wife';
+ case 'teammate':return 'Minecraft teammate';
+ default:return 'friend'}}
+function addr(f){const n=f.name;switch(f.rel){
+ case 'mother':return ['Mummy','Mom','Mama'];
+ case 'father':return ['Papa','Dad'];
+ case 'brother':return ['bro','brother'];
+ case 'sister':return ['sis','sister'];
+ case 'son':return ['son','buddy','champ'];
+ case 'daughter':return ['sweetheart','my princess','my dear'];
+ case 'uncle':case 'auntie':case 'teacher':return [nm(f)];
+ case 'friend':return f.g==='f'?['my friend','bestie',n]:['bro','buddy','my friend',n];
+ case 'boyfriend':case 'girlfriend':case 'wife':case 'husband':return ['babe','honey','my love'];
+ case 'teammate':return ['bro','buddy',n];
+ default:return [n||'my friend']}}
+function call(f){const m=pg()==='m',u=username;switch(f.rel){
+ case 'mother':case 'father':return m?['son','baby','my boy','my love']:['daughter','baby','my princess','my love'];
+ case 'brother':case 'sister':return m?['bro',u]:['sis',u];
+ case 'son':case 'daughter':return m?['Dad','Papa']:['Mom','Mommy'];
+ case 'uncle':case 'auntie':return [u,'my dear',m?'my dear nephew':'my dear niece'];
+ case 'friend':return m?['bro','buddy',u]:['girl','my friend',u];
+ case 'boyfriend':case 'girlfriend':case 'wife':case 'husband':return ['babe','honey','my love'];
+ case 'teammate':return ['bro','buddy',u];
+ default:return [u]}}
+function ctx(){const i=currentQuestionIdx,t=i>=14?4:i>=10?3:i>=5?2:i>=2?1:0,bk=i>0?prize(i-1):0,sf=guaranteedWinnings(i);
+ return{i,n:i+1,lv:level,t,stake:fmt(prize(i)),bank:fmt(bk),safe:fmt(sf),risk:fmt(Math.max(0,bk-sf)),rk:Math.max(0,bk-sf),near:i%5===4,u:username}}
+const LN={'ll-5050':'fifty fifty','ll-poll':'ask the audience','ll-phone':'phone a friend'};
+const leftLL=()=>Object.keys(LN).filter(i=>!$(i).classList.contains('used')).map(i=>LN[i]);
+const lst=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
+
+const PICK=['Hello?','Hi, who is this?','Yes, hello? How can I help you?','Hello, who is calling?','Hi! Yes, speaking.'];
+const ST=[
+ ['{u} is just warming up on question {n}, playing for {stake}.','{u} has only just started the climb: question {n}, worth {stake}.'],
+ ['{u} is on question {n} for {stake}, and the game is starting to heat up.','Things are warming up! {u} is playing for {stake} on question {n}.'],
+ ['{u} has already passed a safety net and is playing for {stake} on question {n}. The pressure is on!','{u} is doing brilliantly, {bank} banked, and now playing for {stake}.'],
+ ['This is getting serious! {u} is playing for {stake}, and the studio is completely silent.','{u} has climbed all the way to {stake}! The tension in this studio is unbelievable.'],
+ ['This is the big one! {u} is playing for one million dollars, and the whole studio is holding its breath.','One million dollars is on the line! {u} has come this far, and this is the final question of the level.']];
+const ASK=['You will have thirty seconds to answer, and the clock starts as soon as the question has been read.','You will have exactly thirty seconds, starting when the question has been read.'];
+const AFT=[
+ ['Oh, really? On a quiz show? How exciting! Okay, I am ready.','Oh my, how wonderful! Yes, I am ready, go ahead.'],
+ ['Oh how exciting! Question {n} already? Okay, I am listening.','That sounds great! I will do my best.'],
+ ['Wow, {bank} already? That is amazing! Okay, I will try my best.','Oh my, {u} is doing so well! Okay, I am listening carefully.'],
+ ['Oh my goodness, {stake}?! My hands are shaking! Okay, I will do my best.','{stake}? No pressure at all, right? Okay, I am listening.'],
+ ['One million dollars?! Oh my goodness! Please, I am listening, go ahead!','A million?! Okay, breathe. I am ready, go ahead.']];
+const GREET={
+ parent:['Hi {call}! It is so lovely to hear your voice!','Hello {call}! I am so proud of you!','Hi {call}! How are you doing?'],
+ partner:['Hi {call}! It is so good to hear you!','Hello {call}! I am so proud of you!'],
+ sibling:['Hey {call}! What is up?','Hi {call}! Look at you, on a quiz show!'],
+ child:['Hi {call}! Are you winning?','Hello {call}! I am so excited!'],
+ elder:['Hello {call}! How lovely to hear from you!','Hi {call}! What a nice surprise!'],
+ teacher:['Hello {call}! What a nice surprise!','Hi {call}! How are you?'],
+ peer:['Hey {call}! What is up?','Hi {call}! Are you on the show right now? Awesome!']};
+const TP=['I need a quick hand!','It is for {stake}, I really need your help!','This one is for {stake}. Please listen carefully!','Please help me, {stake} is on the line, and we only have thirty seconds!','This is for one million dollars! Listen carefully, please!'];
+const WISH={
+ parent:['Good luck, {call}, I love you!','You can do it, {call}! I am so proud of you. Love you!'],
+ partner:['Good luck, {call}! I love you!','You can do it, {call}! Love you!'],
+ sibling:['Good luck, {call}! You have got this!','You can do it, {call}! Go win it!'],
+ child:['Good luck, {call}! I love you!','You can do it, {call}! I am so proud of you!'],
+ elder:['Good luck, {call}! You can do it.','Good luck, my dear! I am proud of you.'],
+ teacher:['Good luck, {u}! I believe in you.','You can do it, {u}! I am proud of you.'],
+ peer:['Good luck, {call}! Go get it!','You can do it, {call}! Good luck!']};
+const BYE={
+ parent:['Thank you {a}! Love you too. Bye!','Okay {a}, thank you so much! Love you. Bye bye!'],
+ partner:['Thank you {a}! Love you too. Bye!','Okay {a}, thank you! Love you. Bye bye!'],
+ sibling:['Thanks {a}! See you later. Bye!','Thanks {a}, you are the best! Bye!'],
+ child:['Thank you {a}! Love you too. Bye!','Thanks {a}! Love you. Bye bye!'],
+ elder:['Thank you {a}! Bye bye!','Thank you so much {a}! Bye!'],
+ teacher:['Thank you {a}! Goodbye!','Thank you {a}, I will do my best! Goodbye!'],
+ peer:['Thanks {a}! Talk soon. Bye!','Thanks {a}, you are a legend! Bye!']};
+const THX=[
+ ['Thank you {name}, that was a quick and helpful call!','Thanks {name}, and goodbye!'],
+ ['Thank you {name}, that was helpful! Goodbye!','Great call, thanks {name}!'],
+ ['Thank you {name}! {u} has {bank} banked, so every word counts. Goodbye!','Thanks {name}, that was a big help with {stake} on the line!'],
+ ['Thank you {name}! I could hear the nerves in that call. {u}, over to you!','Thanks {name}! {stake} is riding on this, so {u} has to decide very carefully now.'],
+ ['Thank you {name}! One million dollars, and the line goes quiet. {u}, the final decision is yours!','Thanks {name}! That was a call worth a million dollars. {u}, the decision is yours now!']];
+const DL={
+ s:['My {rel} sounded very sure, so I will think about {pos} advice carefully.','That was helpful. My {rel} seemed really confident.'],
+ u:['My {rel} was not completely sure, so I will mix {pos} opinion with my own feeling.'],
+ d:['My {rel} was torn between two answers too, so this is getting tricky.'],
+ n:['My {rel} could not help this time, so it is up to me now. Let me think carefully.']};
+
+function answerTxt(md,L,o,alt,f){const x={call:P(call(f)),L,o,alt};
+ if(md==='n')return F(P(['{call}, I wish I could help you, but this question seems difficult for me. I am so sorry.','Oh {call}, I really wish I could help, but I have no idea about this one. I am so sorry.','{call}, I am sorry, this question seems too difficult for me, and I cannot give you a safe answer.']),x);
+ if(md==='s')return F(P(['{call}, I am quite sure the answer is option {L}, {o}.','Oh, I know this one, {call}! It is option {L}, {o}. I am quite sure.','Listen {call}, it is option {L}, {o}. I am confident about it.']),x);
+ if(md==='u')return F(P(['{call}, I am not fully sure, and I am sorry if I am wrong, but I feel option {L}, {o}, might be the answer.','Oh dear, I am a little confused. I am sorry, {call}, but I think it could be option {L}, {o}.']),x);
+ return F(P(['{call}, I am sorry, this one is tough. I am torn between {L} and {alt}. If I have to choose, I would say {L}, but please do not blame me if I am wrong.','Oh {call}, I am so confused. It could be {L} or {alt}. I would go with {L}, but I am sorry, I am not sure at all.']),x)}
+
+function askFriend(ok,cancel){
+ showOv(`<h2>\uD83D\uDCDE WHO WILL YOU PHONE?</h2><p>Choose the person you will call for Phone a Friend.</p><select id="ov-rel" class="ovf">${optsHtml}</select><input id="ov-name" class="ovf" placeholder="Their name"><select id="ov-g" class="ovf"><option value="m">Male</option><option value="f">Female</option></select><button id="ov-save">SAVE &amp; CALL</button><button class="ghost" id="ov-cancel">CANCEL</button>`);
+ wireSel('ov-rel','ov-g');
+ $('ov-cancel').onclick=()=>{hideOv();if(cancel)cancel()};
+ $('ov-save').onclick=()=>{const rel=$('ov-rel').value,n=$('ov-name').value.trim();
+  if(!rel)return toast('Please choose who you will phone');if(!n)return toast('Please type their name');
+  const u=stats[username]=stats[username]||{};u.profile=u.profile||{};u.profile.friend={rel,name:n,g:$('ov-g').value||'m',custom:''};sv();hideOv();ok()}}
+window.changeFriend=()=>askFriend(()=>toast('Phone a Friend contact saved'),()=>{});
+const vm=$('view-modes');if(vm&&!$('mc-chgfr')){const d=document.createElement('div');d.id='mc-chgfr';d.className='mode-card';d.onclick=()=>window.changeFriend();d.innerHTML='<div class="mode-title" style="font-size:12px">\uD83D\uDCDE CHANGE WHO I PHONE</div>';vm.appendChild(d)}
+
+window.usePhone=function(){
+ const b=$('ll-phone');
+ if(b.classList.contains('used')||!currentQ||qLocked||OV.classList.contains('on'))return;
+ if(!allRev()){toast('Wait until all options are read!');return}
+ const f=getF();
+ if(!f){pauseT();return askFriend(()=>window.usePhone(),()=>resumeT())}
+ if(!llOk('ll-phone'))return;
+ window.__phoneActive=1;
+ document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='none');
+ const c=ctx(),rel=relW(f),fnm=nm(f),U=username,tok=++callTok;
+ const GL=[
+  ['Just to be safe, let me phone a friend. I will call my {rel}.','Let me use a lifeline early and call my {rel}.'],
+  ['This one is tricky. Let me phone a friend. I will call my {rel}.','I think my {rel} can help here. Let me make a call.'],
+  ['This is a big question, so I will call my {rel}, {fn}. I need a second opinion.','With {stake} at stake, I want my {rel} on the line.'],
+  ['I cannot afford a mistake with {stake}. I am calling my {rel}, {fn}.','My heart is racing. Please, let me call my {rel}.'],
+  ['It is a million dollars! I need my {rel}. Please call {fn}.','This is for everything. I am phoning my {rel}, {fn}, right now.']];
+ const target=/^(uncle|auntie|teacher)$/.test(f.rel)?fnm:U+"'s "+rel+', '+fnm;
+ const URG=['Dear computer, quickly, please call {who}. Every second counts!','The tension is incredible! Dear computer, please connect us to {who}.'];
+ const hostLine=c.t>=3?F(Pn('dial_urg',URG),{who:target}):F(Pn('dial',CALL_DIAL_LINES),{who:target});
+ chain([['guest',F(P(GL[c.t]),c,{rel,fn:fnm})],['host',hostLine]],()=>{
+  if(tok!==callTok)return;
+  showOv(`<h2>\uD83D\uDCDE CALLING ${esc(fnm.toUpperCase())}...</h2><div class="ring">\uD83D\uDCDE</div><p>Ring... ring...</p>`);
+  let n=0;const rg=setInterval(()=>{if(tok!==callTok){clearInterval(rg);return}playBeep(480,'sine',.25);if(++n>=3){clearInterval(rg);connect(f,tok)}},800)})};
+
+function connect(f,tok){
+ const c=ctx(),v=visIdx(),U=username,m=pg()==='m',pHe=m?'he':'she',pHis=m?'his':'her';
+ const fnm=nm(f),a=P(addr(f)),grp=grpOf(f),cl=()=>P(call(f)),S={md:'n',L:'',done:0,spoke:0};
+ window._phq=currentQ.q+'  '+v.map(i=>'ABCD'[i]+': '+currentQ.opts[i]).join('  ');
+ showOv(`<h2>\uD83D\uDCDE ${esc(fnm.toUpperCase())} (${esc(relW(f).toUpperCase())})</h2><div id="ph-who" style="color:#9ad7ff;font:11px 'Press Start 2P',monospace;margin:6px 0">CONNECTING...</div><div class="say" id="ph-say">...</div><div class="phq"><b>${esc(currentQ.q)}</b><br>${v.map(i=>'ABCD'[i]+': '+esc(currentQ.opts[i])).join('<br>')}</div><div class="callclk" id="ph-clk">\u23F1 30 SECONDS - STARTS AFTER THE QUESTION</div><button class="ghost" id="ph-hang">HANG UP &amp; CONTINUE</button><button class="ghost" onclick="askReal()">ASK A REAL PERSON (WhatsApp / copy)</button>`);
+ const setSay=(w,t)=>{const e=$('ph-who'),s=$('ph-say');if(e)e.textContent=w==='host'?'HOST SIDDHARTHA':w==='guest'?U.toUpperCase():fnm.toUpperCase();if(s)s.innerText='"'+t+'"'};
+ const live=()=>tok===callTok&&!S.done&&$('ph-say');
+ const run=(steps,done)=>{let i=0;const nx=()=>{if(!live())return;if(i>=steps.length)return done&&done();const[w,t]=steps[i++];setSay(w,t);const go=()=>setTimeout(nx,200);w==='host'?speakTextHuman(t,null,go):speakAs(w,t,go)};nx()};
+ $('ph-hang').onclick=()=>{if(S.done)return;callTok++;try{stopSpeech()}catch(e){}finish()};
+
+ function finish(){
+  if(S.done)return;S.done=1;clearInterval(phIv);
+  const md=S.md;window.__llLast={q:currentQ,k:'h',md,L:S.L,f};
+  hideOv();
+  const line=F(P(DL[md]),{rel:relW(f),pos:fHis(f)}),l=leftLL();
+  const end=()=>{window.__phoneActive=0;document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='');resumeT()};
+  speakAs('guest',line,()=>{if(md!=='s'&&l.length)speakTextHuman(F(P(['Do not worry, {u}. You still have {l} left. Would you like to use another lifeline?','That happens! You still have {l} available.']),{u:U,l:lst(l)}),null,end);else end()})}
+ function cut(){
+  if(S.done)return;callTok++;try{stopSpeech()}catch(e){}S.md='n';
+  const t=F(P(['Time is up! Thank you {name}, we have to end the call here.','That is thirty seconds, the line is closed! Thank you {name} for trying.']),{name:fnm});
+  setSay('host',t);const e=$('ph-clk');if(e)e.textContent='\uD83D\uDCF5 TIME IS UP - CALL ENDED';playBeep(300,'square',.4);
+  speakTextHuman(t,null,()=>finish())}
+
+ const ans=currentQ.ans,wrong=Math.random()<Math.min(.45,.06+eff()*.02)&&v.length>1,
+  say=wrong?P(v.filter(i=>i!==ans)):ans,L='ABCD'[say],o=currentQ.opts[say],
+  altI=P(v.filter(i=>i!==say)),alt='ABCD'[altI===undefined?say:altI],r=Math.min(.999,Math.random()+c.t*.015);
+ const md=r>.9?'n':(!wrong&&r<.6)?'s':r<.8?'u':'d';S.md=md;S.L=L;
+
+ const ex=['Wonderful!',`I have ${U}, your ${inv(f)}, with us here on the show.`,F(P(ST[c.t]),c)+(c.lv>1&&c.t>=1?' And this is already Level '+c.lv+'!':'')];
+ if(c.near)ex.push('A correct answer here locks in the next safety net, so everything counts!');
+ else if(c.rk>0&&c.t>=2)ex.push(F(P(['A wrong answer would cost {u} {risk}.','If this goes wrong, {u} falls back and loses {risk}.']),c));
+ ex.push(`In a moment you will hear ${pHis} voice, and ${pHe} will read you the question.`);ex.push(P(ASK));ex.push(P(['Here we go!','Are you ready? Here we go!','Good luck, '+fnm+'! Here we go!']));
+ const askLine=F(Pn('pickup_ask',PICKUP_ASK_LINES),{name:fnm,u:U});
+ const pre=[['friend',P(PICK)],['host',askLine],['friend',P(['Yes, speaking!','Yes, this is '+fnm+'.','Yes, that is me! What is this about?'])],['host',ex.join(' ')],['friend',cap1(F(P(AFT[c.t]),c))],['guest','Hi '+a+'!'],['friend',cap1(F(P(GREET[grp]),{call:cl(),u:U}))]];
+
+ run(pre,()=>{
+  const gt=cap1(a)+'! '+F(P(TP),c)+' '+currentQ.q+' '+v.map(i=>'Option '+'ABCD'[i]+', '+currentQ.opts[i]+'.').join(' ');
+  setSay('guest',gt);
+  window.__phFast=1;try{speakAs('guest',gt,startClock)}finally{window.__phFast=0}});
+
+ function startClock(){
+  if(!live())return;
+  let left=30;const clk=$('ph-clk');clk.textContent='\u23F1 CALL TIME: 30';playBeep(880,'square',.15);
+  phIv=setInterval(()=>{const k=$('ph-clk');if(!live()||!k){clearInterval(phIv);return}left=Math.max(0,left-1);k.textContent='\u23F1 CALL TIME: '+left;if(left>0&&left<=7)playBeep(660,'square',.05);if(left<=0){clearInterval(phIv);if(!S.spoke)cut()}},1000);
+  setTimeout(()=>{
+   if(!live()||S.spoke)return;S.spoke=1;
+   const nerv=c.t>=3&&Math.random()<.5?F(P(['Oh my, {stake}! No pressure, right?','My heart is pounding!','Okay, deep breath.']),c)+' ':'';
+   run([['friend',nerv+answerTxt(md,L,o,alt,f)]],()=>{
+    clearInterval(phIv);const k=$('ph-clk');if(k)k.textContent='\u23F1 ANSWERED WITH '+left+' SECONDS LEFT';
+    run([['friend',cap1(F(P(WISH[grp]),{call:cl(),u:U}))],['guest',cap1(F(P(BYE[grp]),{a}))],['friend',cap1(F(P(['Okay, bye {call}!','Bye bye!','Take care, {call}! Bye!']),{call:cl()}))],['host',F(P(md==='n'?['Thank you {name} for trying, and goodbye!','Thanks {name}, no worries at all. Goodbye!']:THX[c.t]),c,{name:fnm})]],finish)})
+  },600+Math.random()*(800+c.t*1100))}
+}
+
+/* ===== 5. FINAL ANSWER AFTER THE CALL (natural wording) ===== */
+const _af=window.askFinal;
+window.askFinal=function(sel,line,el){
+ const R=window.__llLast;
+ if(!(R&&R.q===currentQ&&R.k==='h'))return _af.apply(this,arguments);
+ const Lt='ABCD'[sel],t=currentQ.opts[sel],rel=relW(R.f),he=fHe(R.f),pos=fHis(R.f),same=R.L===Lt;
+ const V={Lt,t,rel,he,pos,L:R.L};
+ if(window._chq===currentQ){window._chq=null;return chain([['guest',`After thinking again, ${Lt}, ${t} feels right. Final answer!`]],()=>setTimeout(()=>reveal(sel),600))}
+ const PL=POST_CALL_GUEST_LINES;let s;
+ if(R.md==='n')s=F(Pn('pc_none',PL.noHelp),V);
+ else if(same)s=R.md==='s'?F(Pn('pc_agree_s',PL.agreeSure),V):F(Pn('pc_agree_u',PL.agreeNotSure),V);
+ else s=R.md==='s'?F(Pn('pc_dis_s',PL.disagreeSure),V):F(Pn('pc_dis_u',PL.disagreeUnsure),V);
+ chain([['guest',s],['host','Is that your final answer?']],()=>{
+  const p=document.createElement('div');p.id='mc-fa';p.innerHTML='<button class="y">YES, FINAL ANSWER</button><button class="n">LET ME CHANGE</button>';($('studio-stage-container')||document.body).appendChild(p);
+  p.querySelector('.y').onclick=()=>{p.remove();chain([['guest','Yes, final answer.']],()=>setTimeout(()=>reveal(sel),600))};
+  p.querySelector('.n').onclick=()=>{p.remove();window._chq=currentQ;chain([['host',P(['No problem, take your time and choose again.','Of course! You have one chance to change your answer.','Sure, think again and pick another one.'])]],()=>{document.querySelectorAll('.opt-btn').forEach(x=>{x.style.pointerEvents='';x.classList.remove('locked')});qLocked=false;resumeT()})}})};
+})();
+</script>
 </body>
 </html>

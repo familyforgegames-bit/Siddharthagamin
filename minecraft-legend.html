@@ -5205,5 +5205,50 @@ window.askFinal=function(sel,line,el){
   p.querySelector('.n').onclick=()=>{p.remove();window._chq=currentQ;chain([['host',P(['No problem, take your time and choose again.','Of course! You have one chance to change your answer.','Sure, think again and pick another one.'])]],()=>{document.querySelectorAll('.opt-btn').forEach(x=>{x.style.pointerEvents='';x.classList.remove('locked')});qLocked=false;resumeT()})}})};
 })();
 </script>
+  /* ===== 6. WALK AWAY CONVERSATION ===== */
+let walking=0;
+['resetGameState','beginGame','toMenu'].forEach(n=>wrap(n,(o,t,a)=>{walking=0;const f=$('mc-fa');if(f)f.remove();return o.apply(t,a)}));
+wrap('walkAway',(o,t,a)=>{
+ if(walking||pend||window.__phoneActive||$('mc-fa')||OV.classList.contains('on')||(window.MC3D&&MC3D.busy))return;
+ if(currentQuestionIdx===0)return o.apply(t,a);          /* original shows its own alert */
+ walking=1;
+ const V={u:username,won:fmt(prize(currentQuestionIdx-1))},ready=allRev();
+ clearInterval(timerInterval);questionToken++;try{stopSpeech()}catch(e){}
+ document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='none');
+ try{guest.react('think')}catch(e){}
+
+ const G_ASK=ready?[
+  'I have thought about this question, and I feel I should not go any further. I am happy with {won}, so I would like to walk away.',
+  'This one looks too risky for me. I do not want to lose what I have, so I think it is time for me to leave with {won}.',
+  'I feel like I can no longer go to the next round safely. I will take my {won} and walk away.'
+ ]:[
+  'Before we go on, I have to be honest. I feel I cannot go further in this game. I would like to walk away with {won}.',
+  'Host, I am sorry to stop you. I feel I should not proceed to the next round, and I would like to leave with {won}.',
+  'I have come a long way, and I am proud of {won}. I do not want to risk it, so I want to leave now.'
+ ];
+ const H_ASK=[
+  'Walking away with {won}? That is a big decision, {u}. Is that your final decision?',
+  'Oh, {u}, you want to leave? You will keep {won}, but the game ends here. Are you sure?',
+  'I understand, {u}. Take a moment. Do you really want to walk away with {won}?'
+ ];
+ const G_YES=['Yes, I am sure. Thank you for everything!','Yes, that is my final decision. Thank you, everyone!','Yes, I am sure. It has been a wonderful show!'];
+ const H_YES=['Respect, {u}! A smart player knows when to stop. Let us see your winnings.','A brave and wise decision, {u}! Let us wrap things up.','Then it is settled! Well played, {u}!'];
+ const G_NO=['Actually, you know what? Let me try again. I will keep playing!','Hmm, wait. I think I can do this. Let us continue!','You are right, I am not ready to quit. Let us go on!'];
+ const H_NO=['That is the spirit, {u}! Back to the game!','I love it! The ladder is waiting, {u}!','Brave choice, {u}! Let us continue!'];
+
+ chain([['guest',F(Pn('wa_g',G_ASK),V)],['host',F(Pn('wa_h',H_ASK),V)]],()=>{
+  if(!walking)return;
+  const p=document.createElement('div');p.id='mc-fa';
+  p.innerHTML='<button class="y">YES, WALK AWAY</button><button class="n">NO, KEEP PLAYING</button>';
+  ($('studio-stage-container')||document.body).appendChild(p);
+  p.querySelector('.y').onclick=()=>{p.remove();
+   chain([['guest',Pn('wa_gy',G_YES)],['host',F(Pn('wa_hy',H_YES),V)]],()=>{walking=0;o.apply(t,a)})};
+  p.querySelector('.n').onclick=()=>{p.remove();
+   chain([['guest',Pn('wa_gn',G_NO)],['host',F(Pn('wa_hn',H_NO),V)]],()=>{
+    walking=0;
+    if(ready){document.querySelectorAll('.opt-btn').forEach(x=>x.style.pointerEvents='');resumeT()}
+    else loadNextQuestion()})};
+ });
+});
 </body>
 </html>

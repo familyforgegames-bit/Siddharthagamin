@@ -5665,5 +5665,135 @@ blink(H,'host');blink(G,window.__mcMob||'zombie');
 })(0);
 })();
 </script>
+  <script id="mc-lipsync">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcLip)return;window.__mcLip=1;
+var H=M3.H,G=M3.G,cam=M3.cam;
+
+/* mouth shapes: [how open, how wide] */
+var SH={A:[1,24],E:[.55,30],O:[.9,15],U:[.55,12],M:[0,20],F:[.18,22],C:[.32,22],X:[0,22]};
+var ROW={host:6,steve:6,zombie:5,creeper:6,skeleton:6,enderman:6,pig:7,witch:6};
+
+function setup(P){
+  var base=document.createElement('canvas');base.width=base.height=64;
+  var draw=P.face;
+  P.face=function(){
+    draw(0);
+    base.getContext('2d').drawImage(P.head.material[4].map.image,0,0);
+    P.last='';
+  };
+  P.talk=function(on){clearInterval(P.tk);P.talking=on?1:0};   /* stops the random mouth */
+  P.base=base;P.open=0;P.wide=22;P.line=null;
+  P.face();
+}
+setup(H);setup(G);
+
+/* turn a sentence into timed mouth shapes */
+function timeline(text,rate){
+  var frames=[],marks=[],t=0,m,re=/\S+/g;
+  function add(s,ms){frames.push([t,s]);t+=ms/rate}
+  while((m=re.exec(text))){
+    marks.push([m.index,t]);
+    (m[0].match(/[aeiouy]+|[mbp]+|[fv]+|\d|[^aeiouy\W\d]+/gi)||[]).forEach(function(u){
+      var c=u.charAt(0).toLowerCase();
+      if(/\d/.test(c))add('A',230);
+      else if('aeiouy'.indexOf(c)>=0)add(c==='a'?'A':c==='o'?'O':c==='u'?'U':'E',115);
+      else add('mbp'.indexOf(c)>=0?'M':'fv'.indexOf(c)>=0?'F':'C',65);
+    });
+    add('X',/[.!?]$/.test(m[0])?300:/[,;:]$/.test(m[0])?180:35);
+  }
+  return {frames:frames,marks:marks,len:t};
+}
+
+/* follow the real voice: start, word boundaries, end */
+var speed={},oldSpeak=speechSynthesis.speak;
+speechSynthesis.speak=function(u){
+  var who=window.__lipWho||'host',P=who==='host'?H:who==='guest'?G:null;
+  if(P){
+    var line=null,name=u.voice?u.voice.name:'default';
+    u.addEventListener('start',function(){
+      line=timeline(u.text,u.rate||1);
+      line.k=speed[name]||1;line.t0=line.begin=performance.now();
+      P.line=line;
+    });
+    u.addEventListener('boundary',function(e){
+      if(!line||e.name==='sentence')return;
+      for(var i=line.marks.length-1;i>=0;i--){
+        if(line.marks[i][0]<=e.charIndex){
+          line.t0=performance.now()-line.marks[i][1]*line.k;break;
+        }
+      }
+    });
+    u.addEventListener('end',function(){
+      if(!line)return;
+      var real=performance.now()-line.begin;
+      if(real>900){      /* learn how fast this voice talks */
+        var k=Math.max(.6,Math.min(1.6,real/line.len));
+        speed[name]=speed[name]?speed[name]*.6+k*.4:k;
+      }
+      if(P.line===line)P.line=null;
+    });
+    u.addEventListener('error',function(){P.line=null});
+  }
+  return oldSpeak.call(speechSynthesis,u);
+};
+var oldAs=window.speakAs;
+window.speakAs=function(who){
+  window.__lipWho=who;
+  try{return oldAs.apply(this,arguments)}finally{window.__lipWho=null}
+};
+var oldStop=window.stopSpeech;
+window.stopSpeech=function(){H.line=G.line=null;return oldStop.apply(this,arguments)};
+
+/* draw the mouth */
+function mouth(P,kind,now){
+  var shape=SH.X;
+  if(P.line){
+    var t=(now-P.line.t0)/P.line.k,f=P.line.frames;
+    for(var i=f.length-1;i>=0;i--){
+      if(f[i][0]<=t){shape=t<P.line.len?SH[f[i][1]]:SH.X;break}
+    }
+  }else if(P.talking){   /* recorded audio: steady speaking rhythm */
+    shape=[Math.abs(Math.sin(now/95))*.7,22];
+  }
+  P.open+=(shape[0]-P.open)*.45;
+  P.wide+=(shape[1]-P.wide)*.45;
+  var h=Math.round(P.open*(kind==='pig'?7:13)),w=Math.round(P.wide/2)*2,key=h+'-'+w;
+  if(key===P.last)return;
+  P.last=key;
+  var tex=P.head.material[4].map,c=tex.image.getContext('2d'),y=(ROW[kind]||6)*8+1;
+  c.drawImage(P.base,0,40,64,24,0,40,64,24);
+  if(h>1){
+    c.fillStyle='#2a0808';c.fillRect(32-w/2,y,w,h);
+    if(h>5){
+      c.fillStyle='#f4efe4';c.fillRect(32-w/2+2,y,w-4,2);
+      c.fillStyle='#c9545c';c.fillRect(32-w/4,y+h-3,w/2,3);
+    }
+  }
+  tex.needsUpdate=true;
+}
+
+/* shorter nose so the mouth shows */
+H.head.children.forEach(function(o){
+  var p=o.geometry&&o.geometry.parameters;
+  if(p&&p.height===.32&&p.width===.18){o.scale.y=.65;o.position.y=-.04}
+});
+
+var tinted=0;
+(function loop(now){
+  requestAnimationFrame(loop);
+  var mob=window.__mcMob||'zombie';
+  mouth(H,'host',now);mouth(G,mob,now);
+
+  /* wider close-ups */
+  var z=window.__closeUp?(cam.aspect<1.7?.66:.84):1;
+  if(Math.abs(cam.zoom-z)>.002){cam.zoom+=(z-cam.zoom)*.08;cam.updateProjectionMatrix()}
+
+  /* lift the dark Enderman */
+  if(!M3.busy&&now-tinted>600){tinted=now;M3.tint(G.g,mob==='enderman'?0x24242f:0)}
+})(performance.now());
+})();
+</script>
 </body>
 </html>

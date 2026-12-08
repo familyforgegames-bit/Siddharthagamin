@@ -5251,5 +5251,99 @@ wrap('walkAway',(o,t,a)=>{
 });
   })();
 </script>
+  <script id="mc-fix-call-and-change">
+(function(){
+if(window.__mcFixCC)return;window.__mcFixCC=1;
+
+/* ===== 1. PHONE A FRIEND: fill {rel}, {who} etc. before any voice reads them ===== */
+function values(){
+  var p=((stats[username]||{}).profile)||{},f=p.friend||{};
+  var rel=f.rel==='other'?(f.custom||'friend'):f.rel==='teammate'?'Minecraft teammate':(f.rel||'friend');
+  var bare=String(f.name||'').replace(/^(uncle|auntie|aunt|teacher)\s+/i,'');
+  var title={uncle:'Uncle ',auntie:'Auntie ',teacher:'Teacher '}[f.rel]||'';
+  var name=bare?title+bare:'my friend';
+  var who=!bare?username+"'s "+rel:title?name:username+"'s "+rel+', '+name;
+  return {rel:rel,who:who,bare:bare||'my friend',fn:name,name:name,u:username,stake:fmt(prize(currentQuestionIdx))};
+}
+function fill(t){
+  if(typeof t!=='string'||t.indexOf('{')<0)return t;
+  var v=values();
+  return t.replace(/\{(rel|who|bare|fn|name|u|stake)\}/g,function(m,k){return v[k]});
+}
+var oldHost=window.speakTextHuman;
+window.speakTextHuman=function(){
+  var a=[].slice.call(arguments);a[0]=fill(a[0]);
+  return oldHost.apply(this,a);
+};
+var oldAs=window.speakAs;
+window.speakAs=function(){
+  var a=[].slice.call(arguments);a[1]=fill(a[1]);
+  return oldAs.apply(this,a);
+};
+
+/* ===== 2. LET ME CHANGE: guest says why, then host replies ===== */
+var GUEST=[
+  "I am very confused, so let me change my answer.",
+  "Wait, wait! I am not sure anymore. I want to change it.",
+  "My head is spinning! Let me pick a different one.",
+  "Something does not feel right. I would like to change my answer.",
+  "Oh, I am having second thoughts. Let me choose again.",
+  "Now that you ask me, I am not so confident. I will change it.",
+  "Hold on, my gut is telling me something else.",
+  "I think I rushed that one. Let me look at the options again.",
+  "My brain says one thing and my heart says another. Let me change.",
+  "That question made me nervous. I want another try.",
+  "Actually, I just remembered something! Let me switch my answer.",
+  "I am stuck between two options, so I will change my choice.",
+  "When you say final answer, I get scared! Let me change it.",
+  "No, no, I do not want to lock that one. Let me think again.",
+  "I was too quick! Let me take a better look.",
+  "Oh dear, now all the options look correct to me. Let me choose again.",
+  "I have a funny feeling that one is a trap. I am changing it.",
+  "Let me not take a risk. I will pick another answer.",
+  "I am so mixed up right now. Please let me change.",
+  "On second thought, I do not like that answer.",
+  "My mind just did a creeper explosion! Let me choose again.",
+  "I am doubting myself. Give me one more chance.",
+  "That felt right a moment ago, but not now. Let me change it.",
+  "Before it is too late, I want to switch."
+];
+var HOST=[
+  "No problem, take your time and choose again.",
+  "Of course! You have one chance to change your answer.",
+  "Sure, think again and pick another one.",
+  "That is allowed! Choose carefully this time.",
+  "A wise player thinks twice. Go ahead.",
+  "Alright, the answer is unlocked. Over to you!",
+  "No worries at all. Breathe, and choose again.",
+  "Good thing you spoke up! Pick your new answer.",
+  "Second thoughts? Then let us hear your new choice.",
+  "Okay, but remember, this is your only change!"
+];
+
+/* every line is used once before any line repeats */
+function bag(list){
+  var left=[],last='';
+  return function(){
+    if(!left.length){
+      left=list.slice().sort(function(){return Math.random()-.5});
+      if(left[left.length-1]===last)left.unshift(left.pop());
+    }
+    return last=left.pop();
+  };
+}
+var nextGuest=bag(GUEST),nextHost=bag(HOST);
+
+/* these three host lines are only spoken after pressing LET ME CHANGE */
+var TRIGGER=HOST.slice(0,3);
+var oldChain=window.chain;
+window.chain=function(steps,done){
+  if(steps.length===1&&steps[0][0]==='host'&&TRIGGER.indexOf(steps[0][1])>=0){
+    steps=[['guest',nextGuest()],['host',nextHost()]];
+  }
+  return oldChain.call(this,steps,done);
+};
+})();
+</script>
 </body>
 </html>

@@ -5574,5 +5574,96 @@ window.askFinal=function(sel,line,el){
 };
 })();
 </script>
+  <script id="mc-better-characters">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcLooks)return;window.__mcLooks=1;
+var T=M3.T,B=M3.B,M=M3.M,BM=M3.BM,sc=M3.sc,H=M3.H,G=M3.G;
+
+/* ---------- HOST: TV presenter ---------- */
+var g=H.g,suit=M('#1c2a52',10),dark=M('#111118',8),white=M('#f2f2f2',6),red=M('#c4281a',10),
+    skin=M('#c08d6b',12),hair=M('#2e1c0e',24);
+g.children[1].material=suit;
+g.children[2].material=g.children[3].material=M('#141c38',10);
+B(.36,.7,.03,white,0,1.45,.265,g);
+B(.11,.52,.03,red,0,1.4,.29,g);
+B(.16,.12,.05,red,0,1.7,.29,g);
+[-1,1].forEach(function(s){
+  B(.14,.72,.04,M('#2a3c70',8),s*.22,1.47,.28,g).rotation.z=-s*.2;   /* lapel */
+  B(.43,.17,.56,dark,s*.22,.085,.07,g);                              /* shoe */
+});
+B(.92,.1,.52,dark,0,.56,0,g);
+B(.14,.1,.03,BM(0xffb703),0,.56,.27,g);
+[H.al,H.ar].forEach(function(a){
+  a.children[0].material=suit;
+  B(.39,.07,.39,white,0,-.88,0,a);
+  B(.38,.22,.38,skin,0,-1.03,0,a);
+});
+/* microphone */
+B(.09,.36,.09,dark,0,-1.15,.22,H.al).rotation.x=1.1;
+B(.17,.17,.17,M('#9a9aa8',40),0,-1.07,.42,H.al);
+/* hair and nose */
+B(.96,.18,.96,hair,0,.47,0,H.head);
+B(.96,.62,.12,hair,0,.12,-.46,H.head);
+[-1,1].forEach(function(s){B(.07,.4,.7,hair,s*.47,.23,-.1,H.head)});
+B(.3,.12,.1,hair,-.26,.4,.47,H.head);
+B(.18,.32,.16,M('#a8755a',8),0,-.1,.52,H.head);
+
+/* ---------- GUEST: details that fit any mob ---------- */
+[-1,1].forEach(function(s){B(.43,.17,.54,dark,s*.22,.085,.06,G.g)});
+B(.93,.12,.53,M('#3a2414',12),0,.58,0,G.g);
+B(.14,.1,.03,BM(0xffb703),0,.58,.28,G.g);
+B(.2,.2,.04,BM(0xffb703),.24,1.5,.27,G.g);
+B(.09,.09,.02,BM(0xffffff),.24,1.5,.295,G.g);
+
+/* ---------- soft floor shadows ---------- */
+var shadows=[H,G,M3.SKL,M3.CR].map(function(P){
+  var m=new T.Mesh(new T.CircleGeometry(.85,24),
+    new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.4,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;sc.add(m);return {m:m,P:P};
+});
+
+/* ---------- coloured edge lights ---------- */
+[[-7,0x4ad8ff],[7,0xff4ad8]].forEach(function(l){
+  var p=new T.PointLight(l[1],.7,9);p.position.set(l[0],3.6,-4.6);sc.add(p);
+});
+
+/* ---------- blinking ---------- */
+var EYES={steve:3,zombie:3,enderman:4,pig:2,witch:3,host:3};
+function blink(P,kind){
+  var row=EYES[kind];
+  if(row!==undefined&&!M3.busy){
+    var tex=P.head.material[4].map,c=tex.image.getContext('2d');
+    c.fillStyle=P.o.skin;c.fillRect(8,row*8,16,8);c.fillRect(40,row*8,16,8);
+    c.fillStyle='#222';c.fillRect(8,row*8+5,16,2);c.fillRect(40,row*8+5,16,2);
+    tex.needsUpdate=true;
+    setTimeout(function(){P.face(P.talking?1:0)},130);
+  }
+  setTimeout(function(){
+    blink(P,P===H?'host':(window.__mcMob||'zombie'));
+  },2200+Math.random()*2800);
+}
+blink(H,'host');blink(G,window.__mcMob||'zombie');
+
+/* ---------- life-like movement ---------- */
+(function move(now){
+  requestAnimationFrame(move);
+  var t=now/1000;
+  [H,G].forEach(function(P,i){
+    P.head.rotation.y=Math.sin(t*.7+i*2)*.12+(i?-.12:.12);
+    P.head.rotation.x=P.talking?Math.sin(t*5)*.06:0;
+  });
+  if(H.talking&&!H.u){
+    H.al.rotation.x=-1.15;
+    H.ar.rotation.x=-.55+Math.sin(t*4)*.35;
+  }
+  shadows.forEach(function(s){
+    var p=s.P.g.position;
+    s.m.position.set(p.x,.06,p.z);
+    s.m.visible=s.P.g.visible&&p.y<1;
+  });
+})(0);
+})();
+</script>
 </body>
 </html>

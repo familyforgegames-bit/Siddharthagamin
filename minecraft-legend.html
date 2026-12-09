@@ -6466,6 +6466,8 @@ function monitor(x,ry,col,gc){
  return {cv:cv,tex:tex};
 }
 const monH=monitor(-4.3,.28,0xff6a3a,[255,110,60]),monG=monitor(4.3,-.28,0x4ad8ff,[60,170,255]);
+monH.cv.parentNode;[monH,monG].forEach(m=>{});
+sc.children.forEach(o=>{if(o.isGroup&&Math.abs(o.position.y-1.62)<.01&&Math.abs(o.position.z+1.95)<.01)o.visible=false;if(o.isSprite&&Math.abs(o.scale.x-3.6)<.01&&Math.abs(o.scale.y-1.7)<.01)o.visible=false});
 
 /* wall TV: glowing neon frame */
 const neon=[[14.4,.14,0,3.12],[14.4,.14,0,-3.12],[.14,6.38,-7.12,0],[.14,6.38,7.12,0]].map(a=>{const m=B(a[0],a[1],.1,BM(0xffb703),a[2],5.2+a[3],-13.48);m.material.toneMapped=false;return m});
@@ -6965,7 +6967,7 @@ function build(x,target,mode,accent){
   var led=B(W+.14,.03,.1,BM(accent),0,-H/2-.06,-.04,tl);led.material.toneMapped=false;
   return {cv:cv,tex:tex,mode:mode,sig:''};
 }
-var mons=[build(-X,[-4.3,-3.6],'host',0xff6a3a)];
+var mons=[];
 if(GUEST_MON)mons.push(build(X,[4.3,-3.6],'guest',0x4ad8ff));
 
 /* ---- screen content ---- */

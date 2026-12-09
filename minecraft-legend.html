@@ -7119,5 +7119,266 @@ window.mcPost=function(n){
 };
 })();
 </script>
+  <style id="mc-fixes-v7-css">
+/* phone call: small bar over the ladder strip, stage stays visible */
+#mc-ov.on.call{background:transparent!important;display:block!important;pointer-events:none}
+#mc-ov.on.call .ov-card{position:fixed;pointer-events:auto;max-width:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:8px 12px;max-height:none;overflow:visible;font-size:14px;box-shadow:inset 0 0 0 3px #6b6b6b,0 0 14px rgba(255,183,3,.45)}
+#mc-ov.on.call .ov-card h2{font-size:11px!important;margin:0!important;width:100%}
+#mc-ov.on.call .ov-card .ring{font-size:24px!important;margin:0!important}
+#mc-ov.on.call .ov-card .bigt,#mc-ov.on.call .ov-card .callclk{font-size:20px!important;margin:0!important}
+#mc-ov.on.call .ov-card #ph-who{margin:0!important;font-size:9px!important}
+#mc-ov.on.call .ov-card button{display:inline-block;width:auto;margin:0;padding:8px 12px;font-size:10px}
+#mc-skipfun{position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:clamp(10px,1.4vh,14px) 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#9ad7ff,#2a86d4)}
+</style>
+<script id="mc-fixes-v7-js">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcV7)return;window.__mcV7=1;
+
+var NAME_KEEP=0.15;   /* host says your name in only ~15% of his lines (0 = never) */
+var FUN_JOKE=0.22, FUN_RIDDLE=0.20, FUN_SONG=0.12;  /* chance per chit-chat break (the rest = old chat / audience rounds) */
+
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+function wrap(n,fn){var o=window[n];if(typeof o==='function')window[n]=function(){return fn.call(this,o,arguments)}}
+
+/* =====================================================
+   1. AD SCREEN ONLY WHILE THE AD AUDIO PLAYS
+      (host break announcement and "welcome back" stay on the host)
+   ===================================================== */
+var oAd=window.mcAd,shown=false,pending=false;
+window.mcAd=function(on){
+  if(on){pending=true;return}
+  pending=false;
+  if(shown){shown=false;try{oAd(false)}catch(e){}}
+  try{window.mcShowStop&&window.mcShowStop()}catch(e){}
+};
+setInterval(function(){
+  if(pending&&!shown&&window.__adAudio){shown=true;try{oAd(true)}catch(e){}}
+  else if(shown&&!window.__adAudio){
+    shown=false;pending=false;
+    try{oAd(false)}catch(e){}
+    try{window.mcShowStop&&window.mcShowStop()}catch(e){}
+  }
+},120);
+
+/* =====================================================
+   2. HOST DOES NOT SAY YOUR NAME IN EVERY LINE
+   ===================================================== */
+wrap('speakTextHuman',function(o,a){
+  a=Array.prototype.slice.call(a);
+  var t=a[0];
+  if(typeof t==='string'&&typeof username==='string'&&username&&!$('mc-skip')
+     &&!/contestant is|versus|Welcome|walk away with/i.test(t)&&Math.random()>=NAME_KEEP){
+    var n=username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    t=t.replace(new RegExp(',\\s*'+n+'(?=[.!?,])','g'),'')
+       .replace(new RegExp('\\s+'+n+'(?=[!?.])','g'),'')
+       .replace(new RegExp('\\b'+n+',\\s*','g'),'');
+    t=t.replace(/^\s+/,'');t=t.charAt(0).toUpperCase()+t.slice(1);
+    a[0]=t;
+  }
+  return o.apply(this,a);
+});
+
+/* =====================================================
+   3. PHONE CALL: small bar, camera stays on the guest
+   ===================================================== */
+setInterval(function(){
+  var ov=$('mc-ov');if(!ov)return;
+  var call=ov.classList.contains('on')&&ov.querySelector('#ph-clk'),c=ov.querySelector('.ov-card');
+  ov.classList.toggle('call',!!call);
+  if(!c)return;
+  if(call){
+    var l=$('ladder-panel');
+    if(l){var r=l.getBoundingClientRect();c.style.left=r.left+'px';c.style.width=r.width+'px';c.style.bottom=(innerHeight-r.bottom)+'px';c.style.top='auto'}
+  }else{c.style.left=c.style.width=c.style.bottom=c.style.top=''}
+},200);
+
+/* =====================================================
+   4. FUN SEGMENTS: jokes, riddles, singing + dancing
+   ===================================================== */
+var J=[
+["Why are Endermen bad at hide and seek?","Because they always teleport right next to the seeker!"],
+["What is a skeleton's favourite instrument?","The trom-bone!"],
+["What do you call a pig that knows karate?","A pork chop!"],
+["Why do villagers never win at poker?","Because they always say hmm!"],
+["What is a creeper's favourite school subject?","Hiss-tory!"],
+["Why did the chicken join the Minecraft server?","To egg-splore new worlds!"],
+["Why did the diamond pickaxe get promoted?","Because it was a real gem at its job!"],
+["What did the sheep say to the player with the shears?","Thanks, I was feeling a bit woolly!"],
+["Why did the player put a bed in the Nether?","To see what happens. Boom!"],
+["What did the Enderman say to the grass block?","Mind if I take you with me?"],
+["Why did the turtle cross the road?","To get to the shell-ter!"],
+["What kind of music do Piglins like?","Gold and roll!"],
+["Why did the redstone torch go to the doctor?","It was feeling a little burnt out!"],
+["What is a Wither's favourite game?","Hide and shriek!"],
+["Why is a cave so good at listening?","It has great echoes!"],
+["What is a zombie's favourite dessert?","Ice scream!"],
+["Why can you not tell a secret to a pig?","Because it might squeal!"],
+["What did the TNT say to the bored player?","Let us blow this place!"],
+["Why did the skeleton go to the party alone?","Because he had no body to go with!"],
+["What do you call a bee that cannot make up its mind?","A maybe-bee!"],
+["Why did the cow go to space?","To see the moooon!"],
+["What do you call a fish wearing a crown?","A king fish!"],
+["Why did the golem bring a ladder to the party?","He heard the drinks were on the house!"],
+["What do you call a sleeping bull in Minecraft?","A bulldozer!"]];
+var JR=["Ha ha ha! That is terrible, and I love it!","Oh no, that was so bad! Tell me another one!","Hee hee hee! I will remember that one!","Ha! My sides hurt. Good one!","Groan! But also, ha ha!"];
+var R=[
+["I have no legs, but I can roll along a rail. What am I?","a minecart","a boat"],
+["I am green, I hiss, and I am not a snake. What am I?","a creeper","a zombie"],
+["The more you take away from me, the bigger I get. What am I?","a hole","a chest"],
+["I have keys but no locks, and I have space but no room. What am I?","a keyboard","a piano"],
+["I have hands, but I cannot clap. What am I?","a clock","a robot"],
+["I get wetter the more I dry. What am I?","a towel","a sponge"],
+["I am tall when I am young and short when I am old. What am I?","a candle","a tree"],
+["I have a head and a tail, but no body. What am I?","a coin","a snake"],
+["I am full of holes, but I still hold water. What am I?","a sponge","a bucket"],
+["I am a mob who looks like a pig, live in the Nether and love gold. What am I?","a piglin","a hoglin"],
+["I have one eye, but I cannot see. What am I?","a needle","a ghast"],
+["I follow you all day, but I disappear at night. What am I?","a shadow","a wolf"],
+["I have many teeth, but I cannot bite. What am I?","a comb","a saw"],
+["I am shiny and blue, found deep underground, and I make the best pickaxe. What am I?","a diamond","an emerald"],
+["What can you break without ever touching it?","a promise","a block"],
+["What month has twenty eight days?","all of them","February"],
+["I fall from the sky, but I never get hurt. What am I?","rain","snow"],
+["I have a bed and a mouth, but I never sleep or eat. What am I?","a river","a cave"],
+["You see me in the water, I am round, and I make the water glow in the ocean. What am I?","a sea lantern","a conduit"],
+["I am a block that blows up when lit. What am I?","TNT","a sponge"]];
+var SONGS=[
+["Mine, mine, mine all day, diamonds sparkle on the way.","Creepers hiss and run away, la la la, hey hey hey!"],
+["I punch a tree, I make a door, I build a house with a wooden floor.","La la la, no zombie can catch me, I am a Minecraft legend, just wait and see!"],
+["Oh pickaxe, pickaxe, swing so high, dig me a tunnel to the sky.","Torches shining, golden light, we will dance all through the night!"],
+["Creeper, creeper, do not blow, I am dancing, let me go.","Sss sss boom, but not today, we will sing and dance away!"],
+["Bees are buzzing, wolves go howl, cows go moo and chickens scowl.","Come on everybody, clap along, this is our Minecraft song!"],
+["Up the ladder, one, two, three, climb to the top with me.","Four, five, six, seven, eight, every legend dances great!"]];
+var GL=["I know it! It is {a}!","Oh, easy! It is {a}!","Hmm, I think I know. It is {a}!"];
+var GW=["Hmm, is it {b}?","Let me guess. Is it {b}?","Maybe {b}? I am not sure!"];
+var HOK=["Correct! Brilliant!","Yes! You got it!","Right! Very clever!"];
+var HNO=["Not quite! The answer is {a}.","Oh, close, but it is {a}.","Nope! It is {a}."];
+var GR=["Ah, of course! That was clever.","Oh no, I should have known that!","Ha ha, so simple, and I missed it!"];
+var SIN=["It is fun time! Music please, let us sing and dance!","Time for a little song! Everybody, get up and dance!","The crowd wants a song! Music, please!"];
+var SG=["La la la! This is so much fun!","Come on everybody, dance with us!","I love this song! Clap your hands!"];
+var SOUT=["Thank you, thank you! What a performance!","What a show! Give yourselves a hand!","That was fantastic! Now, back to the game!"];
+
+var used={};try{used=JSON.parse(localStorage.getItem('mc_fun_used')||'{}')}catch(e){}
+function nxt(key,n){
+  var u=used[key]||(used[key]=[]),fr=[],i;
+  for(i=0;i<n;i++)if(u.indexOf(i)<0)fr.push(i);
+  if(!fr.length){u.length=0;for(i=0;i<n;i++)fr.push(i)}
+  var k=P(fr);u.push(k);
+  try{localStorage.setItem('mc_fun_used',JSON.stringify(used))}catch(e){}
+  return k;
+}
+function F(s,x){return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:m})}
+
+/* backing music + dance + singing voice */
+var mt=0,danceUntil=0;
+function music(on){
+  clearInterval(mt);mt=0;if(!on)return;
+  var N=[523,587,659,784,659,587,523,392,440,523,587,523],i=0;
+  mt=setInterval(function(){try{
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
+    o.type='triangle';o.frequency.value=N[i%N.length]/(i%4===0?2:1);
+    g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);
+    o.connect(g);g.connect(OUT);o.start(t);o.stop(t+.25);i++;
+  }catch(e){}},230);
+}
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){
+  if(window.__sing){try{u.pitch=1.5;u.rate=Math.max(.7,(u.rate||1)*.8)}catch(e){}}
+  return oSp.call(speechSynthesis,u);
+};
+var prevPost=window.mcPost;
+window.mcPost=function(n){
+  var call=!!window.__phoneActive&&!M3.busy;
+  if(call){window.mcCamForce='g';wasCall=true}
+  else if(wasCall){wasCall=false;if(window.mcCamForce==='g')window.mcCamForce=null}
+  if(prevPost)prevPost(n);
+  if(performance.now()<danceUntil&&!M3.busy){
+    var t=n/1000;
+    [M3.H,M3.G].forEach(function(p,i){
+      if(!p.g.visible)return;
+      p.g.position.y=Math.abs(Math.sin(t*5+i))*.28;
+      p.g.rotation.y=Math.sin(t*3+i*1.5)*.5;
+      p.al.rotation.x=-2.5+Math.sin(t*6+i)*.5;p.ar.rotation.x=-2.5+Math.cos(t*6+i)*.5;
+      p.al.rotation.z=Math.sin(t*5)*.5;p.ar.rotation.z=-Math.sin(t*5)*.5;
+      p.head.rotation.z=Math.sin(t*4)*.15;
+    });
+    M3.AUD.forEach(function(a,i){
+      a.g.position.y+=Math.abs(Math.sin(t*5+i*.7))*.25;
+      a.arms.forEach(function(m,j){m.rotation.x=-2.4+Math.sin(t*6+i)*.5;m.rotation.z=(j?1:-1)*.3*Math.sin(t*5+i)});
+    });
+  }
+};
+var wasCall=false;
+
+/* segment runner */
+var cur=0;
+function cleanup(){
+  cur++;music(0);danceUntil=0;window.__sing=false;
+  try{M3.H.head.rotation.z=0;M3.G.head.rotation.z=0}catch(e){}
+  var b=$('mc-skipfun');if(b)b.remove();
+  if(window.mcCamForce==='w')window.mcCamForce=null;
+}
+function run(steps,tok,done){
+  var i=0;
+  (function nx(){
+    if(tok!==cur)return;
+    if(i>=steps.length)return done();
+    var s=steps[i++];
+    if(s.f)try{s.f()}catch(e){}
+    var go=function(){setTimeout(nx,s.d||200)};
+    if(s.w==='h'){
+      window.mcCamForce=s.cam||null;
+      window.__sing=!!s.sing;
+      speakTextHuman(s.t,null,function(){window.__sing=false;go()});
+    }else speakAs('guest',s.t,go);
+  })();
+}
+function build(kind){
+  var st=[];
+  if(kind==='joke'){
+    var j=J[nxt('j',J.length)];
+    st.push({w:'h',t:P(["Here is one for you!","I have a joke for you!","Let me tell you a joke!"])+" "+j[0]});
+    st.push({w:'g',t:P(["Hmm, I do not know. Tell me!","I give up. What is it?","Oh, I like this one. Go on!"])});
+    st.push({w:'h',t:j[1]});
+    st.push({w:'g',t:P(JR)});
+  }else if(kind==='riddle'){
+    var r=R[nxt('r',R.length)],ok=Math.random()<.7;
+    st.push({w:'h',t:P(["Riddle time!","Here comes a riddle!","Brain teaser time!"])+" "+r[0]});
+    st.push({w:'g',t:P(["Hmm, let me think...","Oh, this is a tricky one...","Wait, wait, do not tell me..."])});
+    st.push({w:'g',t:F(ok?P(GL):P(GW),{a:r[1],b:r[2]})});
+    st.push({w:'h',t:ok?P(HOK):F(P(HNO),{a:r[1]})});
+    st.push({w:'g',t:ok?P(["Yes! I am so happy!","I knew it! High five!"]):P(GR)});
+  }else{
+    var s=SONGS[nxt('s',SONGS.length)];
+    st.push({w:'h',t:P(SIN)});
+    st.push({w:'h',t:s[0],sing:1,cam:'w',f:function(){music(1);danceUntil=Infinity}});
+    st.push({w:'g',t:P(SG)});
+    st.push({w:'h',t:s[1],sing:1,cam:'w'});
+    st.push({w:'h',t:P(SOUT),f:function(){music(0);danceUntil=0;try{playApplause()}catch(e){}}});
+  }
+  return st;
+}
+function fun(kind,next){
+  cleanup();var tok=cur;
+  var b=document.createElement('button');b.id='mc-skipfun';b.textContent='SKIP \u25B6';document.body.appendChild(b);
+  b.onclick=function(){if(tok!==cur)return;try{stopSpeech()}catch(e){}cleanup();next()};
+  run(build(kind),tok,function(){if(tok!==cur)return;cleanup();next()});
+}
+wrap('mcChat',function(o,a){
+  var next=a[0];
+  if(M3.busy||localStorage.getItem('mc_nochat')==='1')return o.apply(this,a);
+  var r=Math.random();
+  if(r<FUN_JOKE)return fun('joke',next);
+  if(r<FUN_JOKE+FUN_RIDDLE)return fun('riddle',next);
+  if(r<FUN_JOKE+FUN_RIDDLE+FUN_SONG)return fun('song',next);
+  return o.apply(this,a);
+});
+['walkAway','toMenu','resetGameState','levelUp','beginGame','loadNextQuestion'].forEach(function(n){
+  wrap(n,function(o,a){cleanup();return o.apply(this,a)});
+});
+})();
+</script>
 </body>
 </html>

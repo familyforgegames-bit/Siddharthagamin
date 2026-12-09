@@ -6220,5 +6220,171 @@ addEventListener('keydown',function(e){
 });
 })();
 </script>
+  <!-- =====================================================================
+  DIRECTOR + PHONE FIX PATCH
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the very last script (after the monitor-and-facing patch).
+  - No more tick-tick during the phone call
+  - The phone friend gets a voice that is different from the host's and the guest's
+  - Camera follows the show: host close-up while reading the question,
+    guest close-up while answering, random wide / two-shot / single shots in chit-chat
+===================================================================== -->
+<script id="mc-director-phone">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcDirector)return;window.__mcDirector=1;
+
+/* ---------- tuning knobs ---------- */
+var CHAT_BOTH=0.5;     /* chit-chat: chance of a shot with both people (wide or two-shot) */
+var CHAT_REACT=0.3;    /* chit-chat: chance of a reaction shot of the person who is NOT talking */
+var HEAD_ROOM=0.28;    /* close-ups: lowers the camera so the face sits higher, like the TV show (0 = off) */
+var DRIFT=0.9;         /* wide shot: slow sideways camera drift (0 = off) */
+var WIDE_EXTRA=0.25;   /* wide shot: extra turn so both sit nearly side-on, like your reference photo (0 = off) */
+
+var cam=M3.cam,H=M3.H,G=M3.G;
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+var ss=function(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+var force=function(v){window.mcCamForce=v};
+
+/* =====================================================
+   1. NO TICK-TICK DURING THE PHONE CALL
+   ===================================================== */
+var oBeep=window.playBeep;
+window.playBeep=function(f,type){
+  if(window.__phoneActive&&type==='square')return;     /* the ring (sine) stays, the ticking goes */
+  return oBeep.apply(this,arguments);
+};
+/* the last-seconds alarm kept beeping while the clock was paused: hold it while the call is on */
+var held=false;
+setInterval(function(){
+  try{
+    if(window.__phoneActive){if(!held){held=!qLocked;qLocked=true}}
+    else if(held){held=false;qLocked=false}
+  }catch(e){}
+},150);
+
+/* =====================================================
+   2. THE FRIEND ON THE PHONE SOUNDS DIFFERENT
+   ===================================================== */
+var FE=/Zira|Samantha|Aria|Jenny|Susan|Hazel|Female|Karen|Victoria|Moira|Fiona|Libby|Sonia|Michelle|Emma|Heera|Eva|Catherine|Natasha|Linda|Allison|Ava|Joanna|Salli|Kimberly|Nicole|Tessa|Veena|Amy|Olivia|Kendra|Ivy/i,
+    MA=/David|Mark|Guy|Ryan|Daniel|George|James|Aaron|Davis|Male|Thomas|Ethan|Roger|Fred|Rishi|Brian|Alex|Tom|Matthew|Joey|Justin|Kevin|Arthur|Oliver|Liam|William|Christopher|Eric|Jason|Tony|Ravi|Prabhat/i;
+function hash(s){var h=0;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)}
+function friendVoice(f){
+  var vs=[],host=null,guest=null;
+  try{vs=speechSynthesis.getVoices().filter(function(v){return /^en/i.test(v.lang)})}catch(e){}
+  try{host=getVoice()}catch(e){}
+  try{guest=gInfo().v}catch(e){}
+  var fem=f.g==='f',
+      pool=vs.filter(function(v){return fem?FE.test(v.name):(MA.test(v.name)&&!FE.test(v.name))}),
+      notHost=function(a){return a.filter(function(v){return !host||v.name!==host.name})},
+      free=function(a){return notHost(a).filter(function(v){return !guest||v.name!==guest.name})};
+  var c=free(pool);
+  if(!c.length)c=notHost(pool);
+  if(!c.length)c=free(vs);
+  if(!c.length)c=notHost(vs);
+  var v=null;
+  if(c.length){
+    c.sort(function(a,b){return scoreVoice(b)-scoreVoice(a)});
+    v=c[hash(String(f.name||f.rel||'x'))%Math.min(3,c.length)];
+  }
+  var same=!v||(host&&v.name===host.name);      /* no other voice available: push the pitch far away from the host */
+  return {v:v,pitch:fem?(same?1.55:1.28):(same?.66:.84)};
+}
+var friendNow=false,oAs=window.speakAs;
+window.speakAs=function(who){
+  friendNow=(who==='friend');
+  if(chat&&who==='guest')shot('g');
+  try{return oAs.apply(this,arguments)}finally{friendNow=false}
+};
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){
+  if(friendNow){
+    try{
+      var f=(((stats[username]||{}).profile)||{}).friend||{},r=friendVoice(f);
+      if(r.v){u.voice=r.v;u.lang=r.v.lang}
+      u.pitch=r.pitch;u.rate=Math.min(2,(typeof voiceRate==='number'?voiceRate:1)*.95);
+    }catch(e){}
+    var keep=window.__frG;window.__frG=null;          /* stops the older phone patch from overwriting this pitch */
+    try{return oSp.call(speechSynthesis,u)}finally{window.__frG=keep}
+  }
+  return oSp.call(speechSynthesis,u);
+};
+
+/* =====================================================
+   3. CAMERA DIRECTOR
+      question  -> host close-up
+      answering -> guest close-up (host only while he speaks)
+      chit-chat -> random: wide / two-shot / host / guest / reaction
+   ===================================================== */
+var phase=null,chat=false;
+function shot(speaker){                    /* speaker: 'h' or 'g' */
+  var r=Math.random();
+  if(r<CHAT_BOTH)force(Math.random()<.5?'b':'w');
+  else if(r<CHAT_BOTH+CHAT_REACT)force(speaker==='h'?'g':'h');
+  else force(speaker);
+}
+var oS=window.speakTextHuman;
+window.speakTextHuman=function(t){
+  var a=Array.prototype.slice.call(arguments);
+  if(typeof t==='string'){
+    if(/^For \$/.test(t)){phase='read';force('h')}
+    else if(/^[ABCD]\. /.test(t)&&phase==='read'){
+      force('h');
+      if(/^D\. /.test(t)){
+        var o1=a[2];
+        a[2]=function(){if(phase==='read'){phase='answer';force('g')}if(o1)return o1.apply(this,arguments)};
+      }
+    }
+    else if(phase==='answer'){
+      if(/final answer/i.test(t))force('g');
+      else{
+        force('h');
+        var o2=a[2];
+        a[2]=function(){if(phase==='answer')force('g');if(o2)return o2.apply(this,arguments)};
+      }
+    }
+    else if(chat)shot('h');
+  }
+  return oS.apply(this,a);
+};
+
+/* chit-chat window */
+var oc=window.mcChat;
+if(typeof oc==='function')window.mcChat=function(next){
+  chat=true;phase=null;
+  var done=function(){chat=false;force(null);return next&&next.apply(this,arguments)};
+  return oc.call(this,done);
+};
+
+/* phase resets */
+['reveal','handleDefeat','loadNextQuestion','showIntro','beginGame','levelUp','toMenu','resetGameState'].forEach(function(n){
+  var o=window[n];
+  if(typeof o!=='function')return;
+  window[n]=function(){
+    phase=(n==='reveal')?'reveal':null;
+    if(n!=='reveal')chat=false;
+    force(null);
+    return o.apply(this,arguments);
+  };
+});
+
+/* =====================================================
+   4. CAMERA COMPOSITION (runs after everything else, every frame)
+   ===================================================== */
+var prev=window.mcPost;
+window.mcPost=function(n){
+  if(prev)prev(n);
+  var t=n/1000,
+      c=ss((Math.abs(cam.position.x)-1.4)/1.6),     /* 1 = single person close-up */
+      w=ss((cam.position.z-8)/2);                   /* 1 = full wide shot */
+  cam.position.y-=HEAD_ROOM*c;                      /* face in the upper third */
+  cam.position.x+=Math.sin(t*.12)*DRIFT*w;          /* slow drift in the wide shot */
+  if(WIDE_EXTRA&&window.__mcFace2&&!M3.busy&&!document.body.classList.contains('partying')){
+    var k=1-c;                                      /* both in frame: nearly side-on, like the TV show */
+    H.g.rotation.y+=WIDE_EXTRA*k;G.g.rotation.y-=WIDE_EXTRA*k;
+  }
+};
+})();
+</script>
 </body>
 </html>

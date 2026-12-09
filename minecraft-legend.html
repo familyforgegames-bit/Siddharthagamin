@@ -8203,5 +8203,755 @@ var oUP=window.usePhone;
 if(typeof oUP==='function')window.usePhone=function(){window.__frMood=null;return oUP.apply(this,arguments)};
 })();
 </script>
+  <style id="mc-aio-css">
+#mc-vol,#mc-speed{display:none!important}
+#mcs canvas{filter:none!important}
+#mc-bloom{display:none!important}
+#mcs::after{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 62%,rgba(0,0,0,.3) 100%)!important}
+#mcs::before{opacity:.04!important}
+#mc-prize{position:absolute;left:50%;top:34%;transform:translate(-50%,0);z-index:35;pointer-events:none;
+  font:clamp(22px,6vh,60px) 'Press Start 2P',monospace;color:#7cfc9a;-webkit-text-stroke:2px #05290f;
+  text-shadow:0 4px #0f6b3a,0 10px 18px #000;white-space:nowrap;animation:mcPrize 2s ease-out forwards}
+@keyframes mcPrize{0%{opacity:0;transform:translate(-50%,20px) scale(.5)}15%{opacity:1;transform:translate(-50%,0) scale(1.15)}70%{opacity:1;transform:translate(-50%,-30px) scale(1)}100%{opacity:0;transform:translate(-50%,-80px) scale(1)}}
+@keyframes mcQLow{from{box-shadow:0 0 15px rgba(0,180,216,.3)}to{box-shadow:0 0 28px rgba(255,60,60,.9),inset 0 0 18px rgba(255,60,60,.35)}}
+#view-game.mc-lowtime .question-box{border-color:#ff4d5a!important;animation:mcQLow .45s infinite alternate}
+#mc-lt{position:absolute;left:3%;bottom:5%;z-index:33;display:none;pointer-events:none;background:rgba(0,0,0,.85);border-left:6px solid #ff4ad8;padding:6px 14px;font:700 clamp(14px,2.3vh,26px) Rajdhani,sans-serif;color:#fff}
+#mc-lt small{display:block;font:clamp(7px,1.1vh,10px) 'Press Start 2P',monospace;color:#ff4ad8;margin-bottom:3px}
+#mc-skipaud2{position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:clamp(10px,1.4vh,14px) 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#ffd56a,#fb8500)}
+</style>
+
+<!-- ============ 1. LIGHTING + POLISH ============ -->
+<script id="mc-aio-core">
+(function(){
+var M3=window.MC3D;if(!M3||window.__mcAioCore)return;window.__mcAioCore=1;
+var $=function(i){return document.getElementById(i)};
+var T=M3.T,sc=M3.sc,ren=M3.ren;
+var EXPOSURE=0.72,GLOW=0.18,SPOT=0.05,DUST=0.25,FLOOR_ENV=0.15,FLOOR_ROUGH=0.6;
+var AUTO_QUALITY=true,MIN_RATIO=1,MAX_RATIO=2,LOW_FPS=30,HIGH_FPS=56;
+
+/* lighting */
+var bl=$('mc-bloom');if(bl)bl.remove();
+function tame(mat,f){if(!mat||mat.userData.aio)return;mat.userData.aio=1;var raw=mat.opacity;
+  Object.defineProperty(mat,'opacity',{configurable:true,get:function(){return raw*f},set:function(v){raw=v}})}
+function fix(){
+  sc.traverse(function(o){
+    if(!o.material)return;
+    [].concat(o.material).forEach(function(m){
+      if(!m)return;
+      if(m.blending===T.AdditiveBlending&&m.transparent){
+        if(o.isSprite)tame(m,GLOW);
+        else if(o.isPoints){tame(m,DUST);m.size=.12}
+        else if(o.geometry&&o.geometry.type==='CylinderGeometry')tame(m,SPOT);
+        else if(o.geometry&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===21)o.visible=false;
+      }
+      if(m.isMeshStandardMaterial&&m.metalness>.04&&o.geometry&&o.geometry.type==='PlaneGeometry'){m.metalness=.05;m.roughness=FLOOR_ROUGH;m.envMapIntensity=FLOOR_ENV}
+    });
+  });
+}
+fix();setInterval(function(){try{fix()}catch(e){}},1500);
+var prev=window.mcPost;
+window.mcPost=function(n){if(prev)prev(n);ren.toneMappingExposure=EXPOSURE};
+addEventListener('keydown',function(e){
+  if(e.key==='['){EXPOSURE=Math.max(.4,EXPOSURE-.05)}
+  if(e.key===']'){EXPOSURE=Math.min(1.2,EXPOSURE+.05)}
+});
+
+/* auto quality governor */
+if(AUTO_QUALITY){
+  var frames=0,t0=performance.now(),good=0,shadowLow=false,ratio=ren.getPixelRatio();
+  var applyRatio=function(r){ratio=Math.max(MIN_RATIO,Math.min(MAX_RATIO,r));ren.setPixelRatio(ratio);var cv=ren.domElement;if(cv.clientWidth)ren.setSize(cv.clientWidth,cv.clientHeight,false)};
+  var shadowSize=function(n){sc.children.forEach(function(l){if(l.isDirectionalLight&&l.castShadow&&l.shadow.mapSize.x!==n){l.shadow.mapSize.set(n,n);if(l.shadow.map){l.shadow.map.dispose();l.shadow.map=null}}})};
+  (function loop(now){
+    requestAnimationFrame(loop);
+    if(document.hidden){t0=now;frames=0;return}
+    frames++;if(now-t0<2500)return;
+    var fps=frames*1000/(now-t0);frames=0;t0=now;
+    if(!($('view-game')&&$('view-game').classList.contains('active')))return;
+    if(fps<LOW_FPS){good=0;if(ratio>MIN_RATIO+.01)applyRatio(ratio-.25);else if(!shadowLow){shadowLow=true;shadowSize(1024)}}
+    else if(fps>HIGH_FPS){if(++good>=4){good=0;if(shadowLow){shadowLow=false;shadowSize(2048)}else if(ratio<MAX_RATIO-.01)applyRatio(ratio+.25)}}
+    else good=0;
+  })(performance.now());
+}
+
+/* mute (M) */
+var mute=false;
+function applyMute(){try{OUT.gain.value=mute?0:.9}catch(e){}}
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){try{if(mute)u.volume=0}catch(e){}return oSp.call(speechSynthesis,u)};
+setInterval(function(){if(mute)applyMute()},1500);
+
+/* shortcuts: A B C D, 1 2 3 lifelines, M mute */
+addEventListener('keydown',function(e){
+  var tag=(e.target&&e.target.tagName)||'';
+  if(/INPUT|SELECT|TEXTAREA/.test(tag)||e.ctrlKey||e.metaKey||e.altKey)return;
+  var k=e.key.toLowerCase();
+  if(k==='m'){mute=!mute;if(!mute)try{OUT.gain.value=.9}catch(x){}applyMute();return}
+  var vg=$('view-game');
+  if(!vg||!vg.classList.contains('active'))return;
+  if($('mc-ov')&&$('mc-ov').classList.contains('on'))return;
+  if($('intro')&&$('intro').classList.contains('on'))return;
+  var i='abcd'.indexOf(k);
+  if(i>=0&&k.length===1){var b=$('btn-opt-'+i);
+    if(b&&b.classList.contains('revealed')&&b.style.visibility!=='hidden'&&b.style.pointerEvents!=='none'&&!$('mc-fa')){e.preventDefault();b.click()}return}
+  var fn={'1':'use5050','2':'usePoll','3':'usePhone'}[k];
+  if(fn&&typeof window[fn]==='function'){e.preventDefault();window[fn]()}
+});
+
+/* money popup */
+var stage=$('studio-stage-container');
+function popup(txt){if(!stage)return;var o=$('mc-prize');if(o)o.remove();var d=document.createElement('div');d.id='mc-prize';d.textContent=txt;stage.appendChild(d);setTimeout(function(){if(d.parentNode)d.remove()},2100)}
+var grid=document.querySelector('#view-game .options-grid');
+if(grid){var lastC=null;
+  new MutationObserver(function(){
+    var c=grid.querySelector('.opt-btn.correct'),w=grid.querySelector('.opt-btn.wrong');
+    if(!c){lastC=null;return}if(c===lastC)return;lastC=c;
+    if(w||M3.busy||$('red-alert').classList.contains('active'))return;
+    if(currentQuestionIdx>0)popup('+'+fmt(prize(currentQuestionIdx-1)));
+  }).observe(grid,{attributes:true,subtree:true,attributeFilter:['class']});
+}
+/* low time pulse */
+setInterval(function(){var vg=$('view-game');if(!vg)return;
+  vg.classList.toggle('mc-lowtime',!!(vg.classList.contains('active')&&timerSeconds>0&&timerSeconds<=7&&!qLocked&&!window.__phoneActive))},300);
+/* no rendering in hidden tab */
+if(!ren.__hid){var r0=ren.render.bind(ren);ren.render=function(a,b){if(document.hidden)return;return r0(a,b)};ren.__hid=1}
+})();
+</script>
+
+<!-- ============ 2. TRICKY QUESTIONS + FACTS + NO WHATSAPP ============ -->
+<script id="mc-aio-questions">
+(function(){
+if(window.__mcAioQ)return;window.__mcAioQ=1;
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+window.askReal=function(){};
+function strip(){document.querySelectorAll('#mc-ov button').forEach(function(b){var oc=b.getAttribute('onclick')||'';if(/askReal/.test(oc)||/WhatsApp|REAL PERSON/i.test(b.textContent))b.remove()})}
+var ov=$('mc-ov');if(ov)new MutationObserver(strip).observe(ov,{childList:true,subtree:true});strip();
+['username-input','password-input'].forEach(function(i){var e=$(i);if(e)e.value=''});
+var RAW=`
+5|How many Iron Ingots craft a pickaxe, axe, shovel, hoe and sword together?|11|9|13|15
+5|How many Diamonds craft a full set of diamond armor?|24|20|28|32
+5|You carry 2 full stacks of Eggs and 5 extra. How many Eggs in total?|37|32|21|42
+5|How many planks do one Bookshelf and one Chest need together?|14|12|16|10
+5|A Beacon needs 5 Glass, 3 Obsidian and a Nether Star. How many items in total?|9|8|10|11
+5|How many Glowstone Dust craft one Glowstone block?|4|9|2|6
+5|What is the max level of the Mending enchantment?|I|II|III|V
+5|What is the max level of Luck of the Sea?|III|II|IV|V
+5|What is the max level of the Power enchantment?|V|III|IV|VI
+5|What is the max level of Bane of Arthropods?|V|III|IV|VI
+5|How many Blaze Powder do you get from one Blaze Rod?|2|1|3|4
+5|Which of these can NOT be ridden with a saddle?|Cow|Pig|Strider|Horse
+5|How many dye colours can sheep wool be?|16|12|8|15
+5|What does a Wet Sponge need to become dry again?|Smelting in a Furnace|Throwing it in lava|Leaving it in sunlight|Crafting it with Sand
+5|What happens when you right-click a Dragon Egg?|It teleports|It hatches|It explodes|It breaks
+6|What is the advancement for opening your inventory called?|Taking Inventory|Getting Wood|Benchmarking|Stone Age
+6|What is the advancement for entering the Nether called?|We Need to Go Deeper|Into Fire|Return to Sender|Subspace Bubble
+6|What is the advancement for killing the Ender Dragon called?|Free the End|The Next Generation|Remote Getaway|The End?
+6|What is the advancement for mining Stone with a pickaxe called?|Stone Age|Getting an Upgrade|Acquire Hardware|Isn't It Iron Pick
+6|What do you need to craft a Fire Charge?|Blaze Powder, Gunpowder and Coal|Blaze Rod, Flint and Coal|Magma Cream, Gunpowder and Coal|Blaze Powder, Sand and Coal
+6|Magma Cream is crafted from Slimeball and what?|Blaze Powder|Blaze Rod|Lava Bucket|Magma Block
+6|Which of these is NOT a Villager biome variant?|Nether|Taiga|Jungle|Savanna
+6|What is the highest possible light level?|15|16|14|20
+6|What is a Chicken Jockey?|A baby Zombie riding a Chicken|A Skeleton riding a Chicken|A Villager riding a Chicken|A Chicken in armor
+6|Which artist composed Pigstep?|Lena Raine|C418|Kumi Tanioka|Samuel Aberg
+6|Which artist composed the original songs Sweden and Wet Hands?|C418|Lena Raine|Notch|Kumi Tanioka
+7|At which Y level does lava fill caves in the Overworld (1.18+)?|-54|-64|0|10
+7|At which Y level is the lava sea in the Nether?|31|63|0|50
+7|What is the most items a full Shulker Box can hold of one stackable-to-64 item?|1,728|1,152|2,048|1,296
+7|What does a Sculk Catalyst do?|Spreads sculk when mobs die nearby|Detects vibrations|Summons the Warden|Powers a Beacon
+7|What happens when you mine a Budding Amethyst block?|It can never be collected, even with Silk Touch|It drops itself with Silk Touch|It drops Amethyst Shards|It turns into Calcite
+7|In which year was the first public version of Minecraft released?|2009|2010|2011|2012
+8|What is the default Java Edition world border width in blocks?|59,999,968|30,000,000|60,000,000|1,000,000
+8|How far can a Java Survival player reach to break blocks?|4.5 blocks|3 blocks|5 blocks|6 blocks
+`;
+var EXTRA=RAW.trim().split('\n').map(function(l){var p=l.split('|').map(function(s){return s.trim()});return{d:+p[0],q:p[1],c:p[2],w:p.slice(3,6)}}).filter(function(b){return b.d&&b.q&&b.c&&b.w.length===3});
+var HK='mc_tricky_hist_v1',hist=[];try{hist=JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){}
+var oGen=window.generateQuestion;
+window.generateQuestion=function(){
+  var target=Math.min(10,1+(currentQuestionIdx+(level-1)*15)*.3);
+  if(target>=3.5&&Math.random()<.4){
+    var c=EXTRA.filter(function(b){return Math.abs(b.d-target)<=2&&hist.indexOf(b.q)<0});
+    if(!c.length&&hist.length){hist=[];c=EXTRA.filter(function(b){return Math.abs(b.d-target)<=2})}
+    if(c.length){var b=P(c);hist.push(b.q);try{localStorage.setItem(HK,JSON.stringify(hist.slice(-300)))}catch(e){}var q=mk(b.q,b.c,b.w);q.key='tr|'+b.q;return q}
+  }
+  return oGen.apply(this,arguments);
+};
+var FACTS=[
+"Minecraft is the best selling video game of all time, with well over three hundred million copies sold.",
+"The Creeper was born by accident, when its creator mixed up the height and width while making a pig.",
+"Cats scare away both Creepers and Phantoms, so a cat at home keeps your base safe.",
+"A wolf's tail shows how healthy it is. The lower the tail, the lower its health.",
+"Dolphins lead you to underwater treasure when you feed them fish.",
+"Parrots can copy the sounds of hostile mobs, like the hiss of a Creeper.",
+"Axolotls play dead when they are badly hurt, and they slowly heal while doing it.",
+"Turtles always swim back to the beach where they were born to lay their eggs.",
+"Foxes can pick up items and carry them in their mouths.",
+"Bees die after they sting you, so be kind to them.",
+"One block in the Nether equals eight blocks in the Overworld, so portals are a great shortcut.",
+"If lightning strikes a Pig, it turns into a Zombified Piglin. And if it strikes a Villager, it becomes a Witch.",
+"Walking from the centre of the world to the world border without stopping would take about eighty days.",
+"Microsoft bought Mojang in 2014 for two and a half billion dollars.",
+"The Dragon Egg teleports away when you click on it, so you need a trick to collect it."];
+var REACT=["Wow, I did not know that!","That is amazing! I will tell my friends.","No way! That is so cool.","I actually knew that one, but it is still fun.","Interesting! I feel smarter already."];
+var FOLLOW=["See, you learn while you play!","Knowledge is the best armor.","Stay with us, there are more facts to come!"];
+var FU='mc_fact_used3',used=[];try{used=JSON.parse(localStorage.getItem(FU)||'[]')}catch(e){}
+function nextFact(){var fr=FACTS.map(function(f,i){return i}).filter(function(i){return used.indexOf(i)<0});if(!fr.length){used=[];fr=FACTS.map(function(f,i){return i})}
+  var k=P(fr);used.push(k);try{localStorage.setItem(FU,JSON.stringify(used))}catch(e){}return FACTS[k]}
+var ftok=0,oChat=window.mcChat;
+function stopFact(){ftok++;var b=$('mc-skipfact');if(b)b.remove()}
+if(typeof oChat==='function')window.mcChat=function(next){
+  var M3=window.MC3D;
+  if((M3&&M3.busy)||localStorage.getItem('mc_nochat')==='1'||Math.random()>=.3)return oChat.apply(this,arguments);
+  var tok=++ftok,sb=document.createElement('button');
+  sb.id='mc-skipfact';sb.textContent='SKIP \u25B6';sb.style.cssText="position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:12px 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#9ad7ff,#2a86d4)";
+  document.body.appendChild(sb);
+  sb.onclick=function(){if(tok!==ftok)return;try{stopSpeech()}catch(e){}stopFact();next()};
+  var steps=[['host',P(["Here is a cool fact for you.","Fun fact time!","Did you know this?"])+" "+nextFact()],['guest',P(REACT)],['host',P(FOLLOW)]],i=0;
+  (function nx(){if(tok!==ftok)return;if(i>=steps.length){stopFact();return next()}
+    var s=steps[i++],go=function(){setTimeout(nx,250)};s[0]==='host'?speakTextHuman(s[1],null,go):speakAs('guest',s[1],go)})();
+};
+['walkAway','toMenu','resetGameState','levelUp','beginGame','loadNextQuestion'].forEach(function(n){var o=window[n];if(typeof o==='function')window[n]=function(){stopFact();return o.apply(this,arguments)}});
+})();
+</script>
+
+<!-- ============ 3. GAME ROOM + HOST/GUEST CHARACTERS ============ -->
+<script id="mc-aio-world">
+(function(){
+var M3=window.MC3D;if(!M3||window.__mcAioWorld)return;window.__mcAioWorld=1;
+var T=M3.T,sc=M3.sc,B=M3.B,M=M3.M,BM=M3.BM,H=M3.H,G=M3.G;
+function std(c,r,m){return new T.MeshStandardMaterial({color:c,roughness:r,metalness:m||0})}
+
+/* ---- room: plants ---- */
+function plant(x,z){var g=new T.Group();g.position.set(x,0,z);sc.add(g);var lf=M('#2f8a3a',44);
+  B(.9,.7,.9,M('#6b3a2a',20),0,.35,0,g);B(.8,.08,.8,M('#2a1a10',10),0,.72,0,g);B(.5,.8,.5,M('#5b3d1e',20),0,1.1,0,g);
+  B(1.5,.7,1.5,lf,0,1.7,0,g);B(1,.6,1,lf,0,2.3,0,g);B(.5,.5,.5,lf,0,2.75,0,g)}
+[[-9.4,-3.8],[9.4,-3.8],[-9.4,-9],[9.4,-9]].forEach(function(p){plant(p[0],p[1])});
+
+/* ---- room: trophy on the desk ---- */
+var gold=std(0xffc933,.25,.9),tro=new T.Group();tro.position.set(0,1.66,-2.3);sc.add(tro);
+B(.6,.1,.6,std(0x3a2414,.5,.1),0,.05,0,tro);B(.12,.4,.12,gold,0,.3,0,tro);B(.46,.36,.46,gold,0,.68,0,tro);B(.72,.08,.1,gold,0,.7,0,tro);
+
+/* ---- room: name plates on the desk ---- */
+var upd=[];
+function plate(x,get,col){
+  var c=document.createElement('canvas');c.width=512;c.height=112;var tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;
+  var m=new T.Mesh(new T.PlaneGeometry(2.4,.52),new T.MeshBasicMaterial({map:tx,toneMapped:false}));m.position.set(x,.95,-.77);sc.add(m);
+  var last='';
+  upd.push(function(){var t=get();if(t===last)return;last=t;var g=c.getContext('2d');g.fillStyle='#14161e';g.fillRect(0,0,512,112);
+    g.strokeStyle=col;g.lineWidth=8;g.strokeRect(4,4,504,104);var px=34;g.font=px+"px 'Press Start 2P',monospace";
+    while(px>12&&g.measureText(t).width>450){px--;g.font=px+"px 'Press Start 2P',monospace"}
+    g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.fillText(t,256,58);tx.needsUpdate=true});
+}
+plate(-4.3,function(){return 'HOST SIDDHARTHA'},'#ffb703');
+plate(4.3,function(){return String(username||'GUEST').toUpperCase()},'#4ad8ff');
+setInterval(function(){upd.forEach(function(f){try{f()}catch(e){}})},1000);upd.forEach(function(f){f()});
+
+/* ---- room: ON AIR sign ---- */
+var oc=document.createElement('canvas');oc.width=384;oc.height=84;var otx=new T.CanvasTexture(oc);otx.encoding=T.sRGBEncoding;
+var osign=new T.Mesh(new T.PlaneGeometry(3.2,.7),new T.MeshBasicMaterial({map:otx,toneMapped:false}));osign.position.set(0,9.2,-13.3);sc.add(osign);
+function drawOn(t){var g=oc.getContext('2d'),a=.75+.25*Math.sin(t*3);g.fillStyle='#1a0505';g.fillRect(0,0,384,84);
+  g.fillStyle='rgba(255,40,40,'+a+')';g.fillRect(6,6,372,72);g.fillStyle='#fff';g.font="bold 40px 'Press Start 2P',monospace";g.textAlign='center';g.textBaseline='middle';g.fillText('ON AIR',212,44);
+  g.fillStyle='#fff';g.beginPath();g.arc(52,42,12,0,6.3);g.fill();otx.needsUpdate=true}
+setInterval(function(){drawOn(Date.now()/1000)},250);drawOn(0);
+
+/* ---- room: ceiling truss + LED strips ---- */
+var tr=M('#1b1b24',6);B(34,.22,.22,tr,0,10.35,-9);B(34,.22,.22,tr,0,10.35,-3);[-14,-7,0,7,14].forEach(function(x){B(.22,.22,6.4,tr,x,10.35,-6)});
+var LEDS=[];function led(w,h,d,x,y,z){LEDS.push(B(w,h,d,new T.MeshBasicMaterial({color:0xffffff}),x,y,z))}
+led(21.2,.05,.06,0,.06,-1.95);
+[-1,1].forEach(function(sd){for(var r=1;r<4;r++)led(8.8,.06,.05,sd*6.6,r*.55+.03,2+r*1.5-.76)});
+
+/* ---- room: soft crowd murmur ---- */
+var amb=null,ambIv=0;
+function ambOn(){if(amb)return;try{audioCtx.resume();var n=audioCtx.createBufferSource();n.buffer=noiseBuf();n.loop=true;
+  var bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=480;bp.Q.value=.6;var g=audioCtx.createGain();g.gain.value=.011;
+  n.connect(bp);bp.connect(g);g.connect(OUT);n.start();amb={n:n,g:g};
+  ambIv=setInterval(function(){try{amb.g.gain.value=.009+.005*Math.sin(Date.now()/1700)+.003*Math.random()}catch(e){}},300)}catch(e){}}
+function ambOff(){clearInterval(ambIv);if(amb){try{amb.n.stop()}catch(e){}amb=null}}
+var ob=window.beginGame;if(typeof ob==='function')window.beginGame=function(){ambOn();return ob.apply(this,arguments)};
+['toMenu','resetGameState'].forEach(function(n){var o=window[n];if(typeof o==='function')window[n]=function(){ambOff();return o.apply(this,arguments)}});
+
+/* ---- host: realistic face (same eye positions, so blink + lip-sync keep working) ---- */
+H.o.fd=function(r,m){
+  var p=function(x,y,w,h,k){r(x/8,y/8,w/8,h/8,k)},hair='#2a190c',k;
+  p(0,0,64,6,'rgba(0,0,0,.06)');
+  [8,40].forEach(function(x,i){
+    p(x,24,16,1,'#7a5440');p(x,25,16,6,'#f3efe8');p(x+5,25,6,6,'#4f6f3c');p(x+7,26,2,4,'#0a0a0a');p(x+7,26,1,1,'#ffffff');
+    p(i?x:x+15,27,1,3,'#d99a8c');p(x,31,16,1,'rgba(90,50,40,.35)');p(x+1,32,14,2,'rgba(120,70,60,.14)');
+    if(!i){p(x,19,6,3,hair);p(x+6,18,10,3,hair)}else{p(x,18,10,3,hair);p(x+10,19,6,3,hair)}
+  });
+  p(10,38,10,5,'rgba(215,110,100,.16)');p(44,38,10,5,'rgba(215,110,100,.16)');
+  p(29,29,6,12,'rgba(0,0,0,.07)');p(31,28,2,10,'rgba(255,230,210,.18)');
+  p(27,40,10,2,'rgba(90,50,35,.28)');p(29,41,2,1,'#5a2e22');p(33,41,2,1,'#5a2e22');
+  for(k=0;k<90;k++)p(10+((k*37)%44),46+((k*23)%16),1,1,'rgba(35,22,16,.22)');
+  p(0,60,64,4,'rgba(0,0,0,.1)');
+};
+H.face(0);
+
+/* ---- host: body details ---- */
+var skin=M('#c08d6b',12),skinD=M('#a8755a',8),white=M('#f4f4f4',6),hairM=std('#3a2412',.32,.05),steel=std(0x888890,.25,.8),dk=M('#111118',8);
+[-1,1].forEach(function(s){
+  B(.1,.26,.16,skin,s*.5,-.02,.02,H.head);B(.04,.14,.08,skinD,s*.55,-.02,.02,H.head);
+  var c=B(.26,.16,.1,white,s*.15,1.8,.27,H.g);c.rotation.z=-s*.5;
+});
+B(.42,.2,.36,skin,0,1.86,.02,H.g);
+var ps=B(.13,.1,.03,white,-.24,1.5,.3,H.g);ps.rotation.z=.4;
+B(.05,.05,.03,gold,.2,1.56,.31,H.g);
+B(.05,.05,.03,dk,.14,.95,.27,H.g);B(.05,.05,.03,dk,.14,.75,.27,H.g);
+B(.9,.04,.3,hairM,.1,.575,.3,H.head);B(.5,.04,.7,hairM,-.1,.575,-.05,H.head);
+[H.al,H.ar].forEach(function(a,i){
+  for(var k=0;k<4;k++)B(.07,.2,.09,skin,-.135+k*.09,-1.22,.04,a);
+  B(.08,.15,.08,skin,(i?-1:1)*.2,-1.12,.06,a);
+});
+B(.4,.06,.4,steel,0,-.95,0,H.al);B(.18,.03,.12,std(0x101820,.2,.5),0,-.95,.21,H.al);
+
+/* ---- guest: ears + fingers on human-style characters ---- */
+var gx=[];
+function dressGuest(){
+  gx.forEach(function(o){if(o.parent)o.parent.remove(o)});gx=[];
+  var k=window.__mcMob||'zombie',human=['steve','zombie','knight','crystal','pilot','ranger','witch'];
+  if(human.indexOf(k)<0)return;
+  var sk=M(G.o.skin,12),sd=M(G.o.skin,18);
+  [-1,1].forEach(function(s){gx.push(B(.1,.26,.16,sk,s*.5,-.02,.02,G.head))});
+  if(G.al&&G.al.visible)[G.al,G.ar].forEach(function(a,i){
+    for(var j=0;j<4;j++)gx.push(B(.07,.2,.09,sk,-.135+j*.09,-1.12,.04,a));
+    gx.push(B(.08,.15,.08,sd,(i?-1:1)*.2,-1.04,.06,a));
+  });
+}
+var oSet=window.mcSetMob;
+if(typeof oSet==='function')window.mcSetMob=function(){var r=oSet.apply(this,arguments);try{dressGuest()}catch(e){}return r};
+try{dressGuest()}catch(e){}
+
+/* ---- per-frame life ---- */
+var prev=window.mcPost;
+window.mcPost=function(n){
+  if(prev)prev(n);
+  var t=n/1000;
+  LEDS.forEach(function(m,i){m.material.color.setHSL((t*.15+i*.12)%1,.9,.55)});
+  tro.rotation.y=t*.6;
+  [H,G].forEach(function(P,i){
+    var b=P.g.children[1];if(b){var v=Math.sin(t*1.6+i);b.scale.set(1,1+v*.012,1+v*.02)}
+    if(!M3.busy)P.head.rotation.z=Math.sin(t*.5+i*2)*.03+(P.talking?Math.sin(t*3.1+i)*.04:0);
+  });
+};
+})();
+</script>
+
+<!-- ============ 4. ROMAN NUMERALS + NATURAL PHONE CALL ============ -->
+<script id="mc-aio-call">
+(function(){
+if(window.__mcAioCall)return;window.__mcAioCall=1;
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+var RW={I:'one',II:'two',III:'three',IV:'four',V:'five',VI:'six',VII:'seven',VIII:'eight',IX:'nine',X:'ten'};
+var RN='VIII|VII|III|II|VI|IV|IX|V|X|I';
+var reA=new RegExp('^([ABCD])\\. ('+RN+')\\s*$');
+var reB=new RegExp('\\b([A-D]),\\s+('+RN+')(?=\\s*[.,!?]|\\s*$)','g');
+function fixRoman(t){return t.replace(reA,function(m,l,r){return l+'. '+RW[r]}).replace(reB,function(m,l,r){return l+', '+RW[r]})}
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){try{var t=String(u.text||''),n=fixRoman(t);if(n!==t)u.text=n}catch(e){}return oSp.call(speechSynthesis,u)};
+
+function prof(){return ((stats[username]||{}).profile)||{}}
+function friend(){return prof().friend||null}
+function fname(f){var n=String(f.name||'').replace(/^(uncle|auntie|aunt|teacher)\s+/i,'');return ({uncle:'Uncle ',auntie:'Auntie ',teacher:'Teacher '}[f.rel]||'')+n}
+function callName(f){var m=prof().g!=='f';
+  switch(f.rel){case 'mother':case 'father':return m?'my son':'my daughter';case 'wife':case 'husband':case 'boyfriend':case 'girlfriend':return 'honey';
+    case 'son':case 'daughter':return m?'Dad':'Mom';case 'brother':case 'sister':return m?'bro':'sis';case 'friend':case 'teammate':return m?'bro':username;default:return username}}
+function sub(s,f){return s.replace(/\{u\}/g,username).replace(/\{c\}/g,callName(f))}
+var MOODS=['excited','nervous','confused'];
+var REPLY=["Yes, speaking. Sorry, who is this?","Yes, this is me. Who is calling, please?","Speaking! Hmm, I do not recognise this number. Who is this?"];
+var REACT={
+ excited:["Wait, what? Really?! Oh my goodness, {u} is on the show? That is amazing! Okay, okay, I am listening!","Oh wow, wow, wow! I cannot believe it, {c}, you are on TV! Yes, yes, I am ready!","No way! Is that really happening? Oh, I am so excited! Okay, tell me, tell me!"],
+ nervous:["Oh no, oh no. Really? Now I am nervous! What if I get it wrong? Okay, okay, I will try my best.","Oh my goodness, {u} is on the show? My hands are shaking! Please be patient with me. Okay, I am listening.","Oh dear, that is a lot of pressure. Deep breath. Okay, I am ready, I think."],
+ confused:["Wait, wait. The Minecraft show? Hmm, I am a bit confused, but okay! I am listening.","Sorry, what? On the show? I did not expect this call at all! Okay, okay, go ahead.","Oh! Hmm, let me understand. {u} needs my help right now? Okay, I will do my best, go ahead."]};
+var OPEN={excited:["Oh, this is so exciting!","Ooh, okay, okay, here we go!","Oh wow, I love this!"],nervous:["Oh dear, my hands are shaking... okay, deep breath.","Okay, okay, please do not put pressure on me...","Oh, I am so nervous... okay, here goes."],confused:["Hmm, wait, let me think... hmm...","Ooh, that is a tricky one... hmm, okay.","Wait, wait, let me read that again in my head... okay."]};
+var CLOSE={excited:["Go, go, go! You can do it!","This is so much fun! Good luck!"],nervous:["Oh, I hope that helps! Good luck!","Please do not be upset if I am wrong! Good luck!"],confused:["Hmm, I hope that helps. Good luck!","That is my answer, so go with your heart. Good luck!"]};
+function styleAnswer(t,mood){t=t.replace(/\s*(Good luck!|You can do it!|Best wishes!|Go get it!)\s*$/,'');return P(OPEN[mood])+' '+t+' '+P(CLOSE[mood])}
+var oAs=window.speakAs;
+window.speakAs=function(who,text,done){
+  if(who!=='friend'||!window.__phoneActive)return oAs.apply(this,arguments);
+  var f=friend(),t=String(text||''),mood=window.__frMood||P(MOODS);
+  if(f){if(/^Yes, (speaking|this is)/.test(t))t=P(REPLY);else if(/[Oo]ption [A-D]\b|could be|torn between/.test(t))t=styleAnswer(t,mood)}
+  var keep=window.__phoneActive;window.__phoneActive=0;
+  try{return oAs.call(this,who,t,done)}finally{window.__phoneActive=keep}
+};
+var oS=window.speakTextHuman;
+window.speakTextHuman=function(t){
+  var a=Array.prototype.slice.call(arguments);
+  if(typeof t==='string'){
+    a[0]=fixRoman(t);
+    var f=window.__phoneActive?friend():null;
+    if(f&&/^(I am Siddhartha from Who Wants|This is Siddhartha, from Who Wants)/.test(t)){
+      var self=this,mood=P(MOODS),he=prof().g==='f'?'she':'he',nm=fname(f),u=username,stake=fmt(prize(currentQuestionIdx)),n=currentQuestionIdx+1,end=a[2];
+      window.__frMood=mood;
+      var part1=P(['Hello '+nm+'! This is Siddhartha, the host of Who Wants to Be a Minecraft Legend. I have '+u+' here in the studio, playing for '+stake+', and '+he+' has chosen to phone you for help!',
+        'Hi '+nm+', I am Siddhartha, host of Who Wants to Be a Minecraft Legend, live on air! '+u+' is sitting right here, playing for '+stake+', and you are the phone a friend!',
+        'Thank you for picking up, '+nm+'! My name is Siddhartha, and I host Who Wants to Be a Minecraft Legend. '+u+' is playing for '+stake+' on question '+n+', and '+he+' would like your help.']);
+      var part2=P(['Yes, it is all real, and you are live on air! You have thirty seconds. The next voice you hear will be '+u+'\'s, and your clock starts as soon as I stop talking. Good luck!',
+        'Do not worry, just relax. You have thirty seconds, and '+u+' will read the question and the options. Your clock starts as soon as I stop talking. Here we go!',
+        'Take a breath, you are doing fine. You have thirty seconds to help, and the next voice will be '+u+'\'s. The clock starts right after I finish. Good luck!']);
+      var reaction=sub(P(REACT[mood]),f);
+      return oS.call(self,part1,a[1],function(){window.speakAs('friend',reaction,function(){oS.call(self,part2,null,end)})});
+    }
+  }
+  return oS.apply(this,a);
+};
+var oUP=window.usePhone;
+if(typeof oUP==='function')window.usePhone=function(){window.__frMood=null;return oUP.apply(this,arguments)};
+})();
+</script>
+
+<!-- ============ 5. GAME SPEED ENGINE (controlled from live.html) ============ -->
+<script id="mc-aio-speed">
+(function(){
+if(window.__mcSpeed)return;window.__mcSpeed=1;
+var MIN=0.6,MAX=2,speed=1;
+try{var s0=parseFloat(localStorage.getItem('mc_speed'));if(s0>=MIN&&s0<=MAX)speed=s0}catch(e){}
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){try{u.rate=Math.max(.5,Math.min(2,(u.rate||1)*speed))}catch(e){}return oSp.call(speechSynthesis,u)};
+var oST=window.setTimeout;
+window.setTimeout=function(fn,ms){if(speed!==1&&typeof ms==='number'&&ms>=150&&ms<=12000)ms=ms/speed;var a=Array.prototype.slice.call(arguments);a[1]=ms;return oST.apply(window,a)};
+function set(v){v=Math.round(Math.max(MIN,Math.min(MAX,v))*20)/20;speed=v;try{localStorage.setItem('mc_speed',v)}catch(e){}}
+addEventListener('keydown',function(e){
+  var tag=(e.target&&e.target.tagName)||'';
+  if(/INPUT|SELECT|TEXTAREA/.test(tag)||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key===',')set(speed-.1);else if(e.key==='.')set(speed+.1);else if(e.key==='/')set(1);
+});
+addEventListener('message',function(e){
+  var d=e.data,v=null;
+  if(d&&typeof d==='object'&&d.type==='mc-speed')v=parseFloat(d.value);
+  else if(typeof d==='string'&&d.indexOf('mc-speed:')===0)v=parseFloat(d.slice(9));
+  if(v>0)set(v);
+});
+window.mcSetSpeed=set;
+})();
+</script>
+
+<!-- ============ 6. REALISTIC AUDIENCE: faces, life, real conversations ============ -->
+<script id="mc-aio-audience">
+(function(){
+var M3=window.MC3D;if(!M3||window.__mcAud3)return;window.__mcAud3=1;
+var T=M3.T,sc=M3.sc,cam=M3.cam,AUD=M3.AUD;if(!AUD||!AUD.length)return;
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+var V=function(x,y,z){return new T.Vector3(x,y,z)};
+var ss=function(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+var hash=function(s){var h=0;s=String(s);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)};
+function F(s,x){return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:m})}
+var bags={};
+function nr(k,arr){var b=bags[k];if(!b||!b.q.length){var q=shuffle(arr);if(b&&q.length>1&&q[q.length-1]===b.l)q.unshift(q.pop());b=bags[k]={q:q,l:null}}b.l=b.q.pop();return b.l}
+function escH(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* ---------- profiles ---------- */
+var NM_M="Omar,Ahmed,Liam,Noah,Carlos,Ravi,Yusuf,Ethan,Mateo,Kenji,Hassan,Leo,Daniel,Tariq,Jack,Arjun,Khalid,Oliver,Marco,Samir".split(',');
+var NM_F="Fatima,Sara,Emma,Mia,Aisha,Lina,Sofia,Priya,Yuki,Noor,Chloe,Zara,Maria,Hana,Layla,Amira,Nadia,Ella,Ines,Reem".split(',');
+var CITY="Dubai,Abu Dhabi,Sharjah,Mumbai,London,Toronto,Madrid,Cairo,Sydney,Tokyo,Berlin,Sao Paulo,Karachi,Manila,Lagos,Paris,Rome,Riyadh,Doha,Amman,Chicago,Seoul".split(',');
+var WITH=["my little brother","my mom","my best friend","my dad","my cousin","my grandma","my whole class","my big sister","my uncle"];
+var WHY=["I won the tickets in a quiz","these tickets were a birthday present","I have watched every episode","my friends dared me to come","this is my first time on TV","I simply love this show"];
+var JOBS={
+ adult:[
+  {t:'a teacher',d:'I teach maths to a class of eleven year olds.',q:'A teacher! Do your students know about Minecraft?',a:'They know more than me! On Fridays they build the solar system in blocks, and I just try to keep up.',r:'Teaching with Minecraft, that is brilliant!'},
+  {t:'a baker',d:'I bake bread and cakes in a small shop before sunrise.',q:'A baker! Have you ever baked a Minecraft cake?',a:'Yes, with six candles and a creeper face. The kids ate the creeper first.',r:'The creeper never stood a chance. I love it!'},
+  {t:'a nurse',d:'I work night shifts at the hospital.',q:'Night shifts! Do you ever get time to play?',a:'On my breaks, I build tiny houses in survival mode. It helps me relax.',r:'That sounds like the perfect way to unwind.'},
+  {t:'a bus driver',d:'I drive bus number twelve through the city.',q:'Bus number twelve! Do you build roads in the game too?',a:'Of course! I built a whole bus line with minecarts, and my passengers are villagers.',r:'Villagers on a bus, they must say hmm all day!'},
+  {t:'a software developer',d:'I write code for a living.',q:'A developer! Have you tried making mods?',a:'Yes, I made a mod where chickens drop diamonds. It crashed everything, but it was beautiful.',r:'Chickens dropping diamonds, where do I download it?'},
+  {t:'a chef',d:'I cook in a busy restaurant downtown.',q:'A chef! What is your favourite food in Minecraft?',a:'Honestly, the pumpkin pie. It has only three ingredients, so it is the easiest.',r:'A chef who loves the easy recipe, that is honest!'},
+  {t:'a pilot',d:'I fly passenger planes.',q:'A pilot! Do you use the elytra to relax?',a:'Always! It is the only flying where nobody asks me for coffee.',r:'No coffee requests at all, what a dream!'},
+  {t:'an electrician',d:'I fix wires in houses and offices.',q:'An electrician! Is redstone your favourite part?',a:'Yes! I built an automatic door once. My wife says it is nicer than our real door.',r:'Better than the real door, that is the highest praise.'}],
+ kid:[
+  {t:'in grade five',d:'My favourite subject is art, and I draw creepers all day.',q:'Grade five! Do you draw them in your notebooks too?',a:'Yes, and my teacher says there are too many creepers in my maths homework.',r:'Creepers in maths homework, that is hilarious!'},
+  {t:'in grade seven',d:'I play football after school, and Minecraft after homework.',q:'Football and Minecraft! Which one is harder?',a:'Football, because the ball never builds itself.',r:'Wise words for someone so young!'},
+  {t:'in grade six',d:'I have my own server with my friends, and I am the mayor.',q:'The mayor! What is your best law?',a:'No lava near the houses, and everybody must share their diamonds.',r:'Fair laws. I would vote for you!'},
+  {t:'in grade four',d:'I love animals, and I have a wolf in my world called Biscuit.',q:'Biscuit! What does Biscuit like to do?',a:'He sits on my bed, and he does not like skeletons.',r:'A very sensible wolf.'},
+  {t:'in grade eight',d:'I want to be a game designer when I grow up.',q:'A future game designer! What would you add to Minecraft?',a:'A dragon you can ride, a pet dinosaur, and a ladder that grows by itself.',r:'A self growing ladder! I want one in my studio.'}],
+ senior:[
+  {t:'retired',d:'I used to be a train driver, and now I play with my grandchildren.',q:'A train driver! Did you build a railway in Minecraft?',a:'Of course! Forty minecarts, and my grandson says it is faster than the real train.',r:'Forty minecarts, that is a serious railway!'},
+  {t:'a retired teacher',d:'I taught history for thirty years.',q:'A history teacher! Have you built any famous buildings?',a:'The pyramids, in sand blocks. It took me a week, and a lot of patience.',r:'The pyramids in a week, that is faster than the pharaohs!'},
+  {t:'a gardener',d:'My garden has the best tomatoes in the street.',q:'A gardener! Do you farm in the game as well?',a:'Wheat, carrots and pumpkins. The only thing I cannot grow is a cat.',r:'Not yet, give it time!'},
+  {t:'a proud grandparent of five',d:'I learned Minecraft from my grandchildren.',q:'A proud grandparent! Who is the best player at home?',a:'The little one. She builds a castle before I even find my pickaxe.',r:'A true family of builders.'}]};
+function prof(a){
+  if(a._p)return a._p;var i=a._i,h=hash('aud'+i+(a.n||'')),r=(h%100)/100,g=i%2?'f':'m',grp=r<.3?'kid':r<.88?'adult':'senior';
+  var age=grp==='kid'?9+h%7:grp==='adult'?19+h%26:55+h%18;
+  return a._p={h:h,g:g,grp:grp,age:age,first:(g==='f'?NM_F:NM_M)[(i>>1)%20],city:CITY[(h>>7)%CITY.length],w:WITH[(h>>9)%WITH.length],why:WHY[(h>>11)%WHY.length],job:JOBS[grp][(h>>13)%JOBS[grp].length]}}
+
+/* ---------- faces ---------- */
+var FC={};
+function faceTex(k,bl,mt){
+  var key=k+bl+mt;if(FC[key])return FC[key];
+  var c=document.createElement('canvas');c.width=c.height=32;var x=c.getContext('2d');
+  var R=function(col,a,b,w,h){x.fillStyle=col;x.fillRect(a*2,b*2,w*2,h*2)};
+  if(k==='creeper'){var hh=bl?1:3,y=bl?5:4;R('#0a0a0a',2,y,3,hh);R('#0a0a0a',11,y,3,hh);R('#0a0a0a',6,7,4,3);R('#0a0a0a',5,10,2,3);R('#0a0a0a',9,10,2,3)}
+  else if(k==='pig'){R('#111',3,bl?6:5,2,bl?1:2);R('#111',11,bl?6:5,2,bl?1:2);R('#d98080',5,8,6,4);R('#7a3a3a',6,9,1,2);R('#7a3a3a',9,9,1,2);if(mt===2)R('#7a3a3a',6,12,4,1)}
+  else if(k==='skeleton'){R('#111',3,5,3,bl?1:3);R('#111',10,5,3,bl?1:3);R('#555',7,8,2,1);R('#222',4,11,8,mt?mt+1:1)}
+  else if(k==='ender'){var ec=bl?'#2a0a33':'#e040ff';R(ec,2,6,4,1);R(ec,10,6,4,1);if(mt)R('#2a0a33',5,11,6,mt)}
+  else{var z=k==='zombie';
+    if(!z){R('#2b1a10',2,3,4,1);R('#2b1a10',10,3,4,1)}
+    if(bl){R('#3a2a22',3,6,3,1);R('#3a2a22',10,6,3,1)}
+    else if(z){R('#101030',3,5,3,2);R('#101030',10,5,3,2)}
+    else{R('#fff',3,5,3,2);R('#fff',10,5,3,2);R('#2a3a8a',4,5,1,2);R('#2a3a8a',11,5,1,2)}
+    if(mt===0)R(z?'#243a1a':'#7a3a2a',6,11,4,1);
+    else if(mt===1)R(z?'#243a1a':'#5a1f18',6,11,4,2);
+    else{R(z?'#1a2a12':'#4a1410',5,11,6,3);if(!z)R('#e8e0d0',5,11,6,1)}}
+  var t=new T.CanvasTexture(c);t.magFilter=t.minFilter=T.NearestFilter;t.encoding=T.sRGBEncoding;return FC[key]=t}
+function classify(a){
+  try{var hd=a.g.children[0],m=[].concat(hd.material)[0],img=m.map.image,d=img.getContext('2d').getImageData(0,0,16,16).data,r=0,g=0,b=0,n=d.length/4;
+    for(var i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}r/=n;g/=n;b/=n;
+    if(g>r+30&&g>b+30)return a.arms.length?'zombie':'creeper';
+    if(r>200&&Math.abs(g-b)<14&&g<200)return 'pig';
+    if(r<45&&g<45&&b<55)return 'ender';
+    if(r>175&&g>175&&b>175)return 'skeleton'}catch(e){}
+  return 'human'}
+AUD.forEach(function(a,i){
+  a._i=i;var k=classify(a),mat=new T.MeshLambertMaterial({map:faceTex(k,0,0),transparent:true,depthWrite:false});
+  var pl=new T.Mesh(new T.PlaneGeometry(.8,.8),mat);pl.position.set(0,0,.403);a.g.children[0].add(pl);
+  a._f={k:k,pl:pl,bl:0,mt:0,nb:performance.now()+Math.random()*4000,gz:0,gt:0,gu:0,wh:0}});
+
+/* ---------- hands, speaking light, camera ---------- */
+var hand=AUD.map(function(){return{v:0,t:0,j:1,ph:Math.random()*6}});
+function raise(list){list.forEach(function(a){var h=hand[a._i];h.t=1;h.j=Math.random()<.7?1:0})}
+function lowerAll(){hand.forEach(function(h){h.t=0})}
+var talkA=null,spL=new T.PointLight(0xffe2b0,0,12);sc.add(spL);
+var cs={on:0,k:0,p:V(0,0,0),l:V(0,0,0),f:60,cp:V(0,0,0),cl:V(0,0,0),cf:48,snap:0},dir=V(0,0,0),lk=V(0,0,0);
+function camTo(p,l,f){if(cs.k<.05||!cs.on)cs.snap=1;cs.on=1;cs.p.copy(p);cs.l.copy(l);cs.f=f}
+function camOff(){cs.on=0}
+function camBoth(){camTo(V(0,3.5,-2.6),V(0,1.9,4.5),78)}
+function camSide(sd){camTo(V(sd*2.4,3.1,-2.4),V(sd*7.4,2.0,4.3),52)}
+function camMem(a){var p=a.g.position;camTo(V(p.x*.4,2.9,-1.6),V(p.x,a.y+1.95,p.z),30)}
+function camPair(a,b){var pa=a.g.position,pb=b.g.position,mx=(pa.x+pb.x)/2;camTo(V(mx*.4,3,-1.8),V(mx,a.y+1.9,pa.z),40)}
+function neighbor(a){var best=null,bd=9;AUD.forEach(function(b){if(b===a)return;if(Math.abs(b.y-a.y)>.01||Math.abs(b.g.position.z-a.g.position.z)>.1)return;var d=Math.abs(b.g.position.x-a.g.position.x);if(d<bd&&d<2){bd=d;best=b}});return best}
+var lt=null;
+function showLT(a){var p=prof(a),h=$('studio-stage-container');if(!h)return;if(!lt){lt=document.createElement('div');lt.id='mc-lt';h.appendChild(lt)}
+  lt.innerHTML='<small>AUDIENCE</small>'+escH(p.first)+', '+p.age+' \u00B7 '+escH(p.city);lt.style.display='block'}
+function hideLT(){if(lt)lt.style.display='none'}
+
+function frame(now){
+  var t=now/1000,party=document.body.classList.contains('partying');
+  AUD.forEach(function(a,i){
+    var f=a._f,h=hand[i];
+    var bl=(now>f.nb&&now<f.nb+130)?1:0;if(now>f.nb+130)f.nb=now+2200+Math.random()*4500;
+    var mt=0;
+    if(talkA===a)mt=Math.floor(now/110+i)%3;
+    else if(party)mt=(Math.floor(now/160+i)%2)*2;
+    else if(f.wh>now)mt=Math.floor(now/200+i)%2;
+    if(bl!==f.bl||mt!==f.mt){f.bl=bl;f.mt=mt;f.pl.material.map=faceTex(f.k,bl,mt)}
+    if(!party){
+      if(now>f.gu){f.gt=Math.random()<.5?0:(Math.random()-.5)*.6;f.gu=now+3000+Math.random()*6000}
+      if(talkA===a)f.gt=0;
+      f.gz+=(f.gt-f.gz)*.04;a.g.rotation.y=Math.PI+f.gz;
+    }
+    h.v+=(h.t-h.v)*.13;
+    if(h.v>.015&&a.arms.length===2){var m=a.arms[h.j];m.rotation.x+=(-3.05-m.rotation.x)*h.v;m.rotation.z=(h.j?1:-1)*(.1+Math.sin(t*8+h.ph)*.2)*h.v;a.g.position.y+=Math.abs(Math.sin(t*5+h.ph))*.07*h.v}
+  });
+  if(talkA){var p=talkA.g.position;spL.position.set(p.x,talkA.y+3.2,p.z-1.6);spL.intensity+=(1.4-spL.intensity)*.1}else spL.intensity+=(0-spL.intensity)*.1;
+  if(M3.busy&&cs.on)camOff();
+  cs.k+=((cs.on?1:0)-cs.k)*.085;
+  if(cs.k>.004){
+    if(cs.snap){cs.cp.copy(cs.p);cs.cl.copy(cs.l);cs.cf=cs.f;cs.snap=0}
+    cs.cp.lerp(cs.p,.09);cs.cl.lerp(cs.l,.09);cs.cf+=(cs.f-cs.cf)*.09;
+    var e=ss(cs.k);cam.getWorldDirection(dir);lk.copy(cam.position).addScaledVector(dir,10);
+    cam.position.lerp(cs.cp,e);lk.lerp(cs.cl,e);cam.lookAt(lk);
+    var nf=cam.fov+(cs.cf-cam.fov)*e;if(Math.abs(nf-cam.fov)>.02){cam.fov=nf;cam.updateProjectionMatrix()}
+  }
+}
+var prevPost=window.mcPost;
+window.mcPost=function(n){if(prevPost)prevPost(n);try{frame(n)}catch(e){}};
+/* neighbours whisper to each other now and then */
+setInterval(function(){
+  var vg=$('view-game');if(!vg||!vg.classList.contains('active'))return;
+  var a=P(AUD),b=neighbor(a);if(!b||talkA===a||talkA===b)return;
+  var now=performance.now(),d=b.g.position.x<a.g.position.x?1:-1;
+  a._f.gt=d*.5;b._f.gt=-d*.5;a._f.gu=b._f.gu=now+2600;a._f.wh=b._f.wh=now+2400;
+},6500);
+
+/* ---------- sounds ---------- */
+function sfxLaugh(){try{audioCtx.resume();var t0=audioCtx.currentTime;
+  for(var i=0;i<26;i++){var t=t0+Math.random()*1.5,o=audioCtx.createOscillator(),bp=audioCtx.createBiquadFilter(),g=audioCtx.createGain(),f=170+Math.random()*260;
+    o.type='sawtooth';o.frequency.setValueAtTime(f*1.1,t);o.frequency.exponentialRampToValueAtTime(f*.8,t+.12);
+    bp.type='bandpass';bp.frequency.value=650+Math.random()*600;bp.Q.value=3;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.025+Math.random()*.02,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+    o.connect(bp);bp.connect(g);g.connect(OUT);o.start(t);o.stop(t+.16)}}catch(e){}}
+function sfxGlide(f0,f1,n){try{audioCtx.resume();var t0=audioCtx.currentTime;
+  for(var i=0;i<n;i++){var t=t0+Math.random()*.15,o=audioCtx.createOscillator(),lp=audioCtx.createBiquadFilter(),g=audioCtx.createGain(),b=f0*(.85+Math.random()*.4);
+    o.type='sawtooth';o.frequency.setValueAtTime(b,t);o.frequency.exponentialRampToValueAtTime(b*f1/f0,t+.9);
+    lp.type='lowpass';lp.frequency.value=1100;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.02,t+.15);g.gain.exponentialRampToValueAtTime(.001,t+1);
+    o.connect(lp);lp.connect(g);g.connect(OUT);o.start(t);o.stop(t+1.05)}}catch(e){}}
+function sfxAww(){sfxGlide(520,330,9)}
+function sfxOoh(){sfxGlide(300,420,9)}
+
+/* ---------- audience voices ---------- */
+var FE=/Zira|Samantha|Aria|Jenny|Susan|Hazel|Female|Karen|Victoria|Moira|Fiona|Libby|Sonia|Michelle|Emma|Heera|Eva|Catherine|Natasha|Linda|Allison|Ava|Joanna|Salli|Kimberly|Nicole|Tessa|Veena|Amy|Olivia|Kendra|Ivy/i,
+    MA=/David|Mark|Guy|Ryan|Daniel|George|James|Aaron|Davis|Male|Thomas|Ethan|Roger|Fred|Rishi|Brian|Alex|Tom|Matthew|Joey|Justin|Kevin|Arthur|Oliver|Liam|William|Christopher|Eric|Jason|Tony|Ravi|Prabhat/i;
+function aVoice(p){
+  var vs=speechSynthesis.getVoices().filter(function(v){return /^en/i.test(v.lang)});if(!vs.length)return null;
+  var host=null;try{host=getVoice()}catch(e){}
+  var pool=vs.filter(function(v){return p.g==='f'?FE.test(v.name):(MA.test(v.name)&&!FE.test(v.name))}).filter(function(v){return !host||v.name!==host.name});
+  if(!pool.length)pool=vs.filter(function(v){return !host||v.name!==host.name});
+  if(!pool.length)pool=vs;return pool[p.h%pool.length]}
+function pitchOf(p){return p.grp==='kid'?1.35+(p.h%10)/100:p.grp==='senior'?(p.g==='f'?.95:.78):(p.g==='f'?1.08+(p.h%20)/100:.88+(p.h%15)/100)}
+function speakA(a,text,done){
+  var p=prof(a),seq=++speechSeq;try{speechSynthesis.cancel()}catch(e){}try{hostStop()}catch(e){}
+  var fin=false,wd=0,end=function(){if(fin)return;fin=true;clearTimeout(wd);if(talkA===a)talkA=null;if(seq===speechSeq&&done)done()};
+  talkA=a;var off=false;try{off=muted}catch(e){}
+  text=text.replace(/\$([\d,]+)/g,function(m,n){return n.replace(/,/g,'')+' dollars'});
+  wd=setTimeout(end,text.length*140+4500);
+  if(off||!window.speechSynthesis){clearTimeout(wd);wd=setTimeout(end,Math.min(4000,text.length*60));return}
+  var u=new SpeechSynthesisUtterance(text),v=aVoice(p);if(v){u.voice=v;u.lang=v.lang}
+  u.pitch=pitchOf(p);u.rate=Math.min(1.5,(typeof voiceRate==='number'?voiceRate:1)*(.96+(p.h%12)/100));
+  u.onend=end;u.onerror=end;window.__lipWho='aud';try{speechSynthesis.speak(u)}finally{window.__lipWho=null}}
+
+/* ---------- segment runner ---------- */
+var tok=0,segOn=false;
+function stop(){tok++;segOn=false;lowerAll();camOff();hideLT();talkA=null;window.__sing=false;var b=$('mc-skipaud2');if(b)b.remove()}
+function run(steps,next){
+  var t=++tok;segOn=true;
+  var b=document.createElement('button');b.id='mc-skipaud2';b.textContent='SKIP AUDIENCE \u25B6';
+  b.onclick=function(){if(t!==tok)return;try{stopSpeech()}catch(e){}stop();next()};document.body.appendChild(b);
+  var i=0;
+  (function nx(){
+    if(t!==tok)return;
+    if(i>=steps.length){stop();return next()}
+    var s=steps[i++];
+    if(s.w==='a'){lowerAll();camMem(s.m);showLT(s.m)}else{hideLT();if(!s.cam)camOff()}
+    if(s.f)try{s.f()}catch(e){}
+    if(!s.t)return setTimeout(nx,s.d||700);
+    var go=function(){window.__sing=false;setTimeout(nx,s.d||220)};
+    if(s.w==='a')speakA(s.m,s.t,go);
+    else if(s.w==='g')speakAs('guest',s.t,go);
+    else{window.__sing=!!s.sing;speakTextHuman(s.t,null,go)}
+  })();
+}
+function H(t,f,cam,sing){return{w:'h',t:t,f:f,cam:cam,sing:sing}}
+function A(m,t,f){return{w:'a',m:m,t:t,f:f}}
+function Gs(t,f){return{w:'g',t:t,f:f}}
+function where(a){var p=a.g.position;return 'in the '+(a.y<.3?'front row':a.y<.8?'second row':a.y<1.3?'third row':'back row')+' on the '+(p.x<0?'left':'right')+' side'}
+function pickGroup(n){
+  var sd=Math.random()<.5?-1:1,pool=AUD.filter(function(a){return a.arms.length===2&&Math.sign(a.g.position.x)===sd});
+  if(pool.length<n)pool=AUD.filter(function(a){return a.arms.length===2});
+  pool=shuffle(pool);return{sd:sd,g:pool.slice(0,n),who:pool[0]}}
+function pickPair(){
+  for(var k=0;k<40;k++){var a=P(AUD);if(a.arms.length!==2)continue;var b=neighbor(a);if(b&&b.arms.length===2)return[a,b]}
+  var g=pickGroup(2);return[g.g[0],g.g[1]]}
+var OUTRO=["Thank you, audience! Back to the game.","That was lovely! Now, back to our contestant.","You are a wonderful crowd! Let us climb the ladder again.","Great energy, everyone! Back to the show.","Thank you all! Now, let us see the next question."];
+function outro(){return H(nr('out',OUTRO),function(){lowerAll();sfxAww&&0})}
+
+/* ---------- the seven conversation segments ---------- */
+var IV_I=["Time to meet one of our wonderful audience members!","I always say the audience is the heart of this show. Let us hear from one of you!","While {u} takes a breath, I would like to meet somebody from the crowd.","Let us get to know the people who make this studio so loud!"];
+var IV_H=["Hands up if you would like to say hello!","Who wants to be on the show for a minute? Hands up!","Do not be shy! Raise your hand if you want to talk to me!"];
+var IV_N=["Yes, you, {where}! What is your name, and where are you from?","You, {where}! Tell us your name and where you come from.","I can see you, {where}! Please introduce yourself."];
+var IV_A=["Hi! I am {first}, I am {age}, and I am from {city}.","Hello everyone! My name is {first}. I came all the way from {city}, with {w}.","Oh! Well, hi. I am {first}. I am a little nervous. I am from {city}.","Hey! {first} from {city}! I came with {w}, so please be nice to me."];
+var IV_H2=["Lovely to meet you, {first}! And what do you do in real life?","{first}, welcome! So tell me, what do you do all day?","Fantastic! And {first}, what is your story? What do you do?"];
+var IV_W=["One last thing, {first}. Do you have a message for {u}?","{first}, any advice for our contestant?","Before you sit down, {first}, say something to {u}!"];
+var IV_ADV=["Yes! I came because {why}, so please win it for us, {u}!","Stay calm, {u}, and trust yourself. You are doing great!","Take your time, {u}. We are all on your side!","Do not be scared of the big questions. You know more than you think!"];
+var IV_G=["Thank you, {first}! That means a lot to me.","Aww, thank you! I will do my best for you.","That is so kind. Now I have a whole audience to make proud!"];
+function segInterview(){
+  var gr=pickGroup(3),a=gr.who,p=prof(a),x={first:p.first,age:p.age,city:p.city,w:p.w,why:p.why,u:username,where:where(a)},j=p.job;
+  return[
+    H(F(nr('iv_i',IV_I),x),camBoth,1),
+    H(nr('iv_h',IV_H),function(){camSide(gr.sd);raise(gr.g)},1),
+    {d:1300},
+    H(F(nr('iv_n',IV_N),x),function(){camMem(a)},1),
+    A(a,F(nr('iv_a',IV_A),x)),
+    H(F(nr('iv_h2',IV_H2),x)),
+    A(a,'I am '+j.t+'. '+j.d),
+    H(j.q),
+    A(a,j.a,sfxLaugh),
+    H(j.r),
+    H(F(nr('iv_w',IV_W),x)),
+    A(a,F(nr('iv_adv',IV_ADV),x)),
+    Gs(F(nr('iv_g',IV_G),x)),
+    outro()];
+}
+var BAN=[
+ {h:"I hear {a} and {b} came together. Is it true that you two have a rivalry?",a:"Yes! I am much better at building than {b}.",b:"No way! {a}, your house fell down because you forgot the roof!",a2:"That was a design choice! It was an open house.",j:"An open house! I love it. I will call it a draw."},
+ {h:"{a}, {b}, I heard you argue about redstone before the show. What was that about?",a:"{b} says redstone is easy. It is not!",b:"It is easy! {a}, you put the torch on the wrong side again.",a2:"One time! It was one time, and the door exploded.",j:"Doors should not explode. That is a serious redstone problem, {a}!"},
+ {h:"{a} and {b}, you are sitting next to each other. Who is better at finding diamonds?",a:"Me, obviously. I found six diamonds yesterday.",b:"Six? You found one, and you shared the screenshot five times!",a2:"It was a very shiny diamond, so it counts.",j:"Sharing screenshots is allowed, but it does not count as extra diamonds!"},
+ {h:"{a}, {b}, tell me the truth. Who always digs straight down?",a:"That is {b}! Every single time.",b:"Only once, and I landed in a lava lake. {a}, you laughed for ten minutes.",a2:"It was very funny. You were so surprised!",j:"Rule number one in Minecraft: never dig straight down. Rule number two: do not laugh at lava."},
+ {h:"{a} and {b}, who is louder in this audience? I think it is you two.",a:"It is {b}. You can hear {b} all the way in the back row!",b:"I am only cheering! {a}, you scream every time a creeper appears.",a2:"They are very scary, and very green!",j:"Both of you are very loud, and I love it. Please keep it up!"},
+ {h:"I see {a} and {b} whispering. Are you telling secrets about the answers?",a:"No, I was just saying that {b} fell asleep in the last round.",b:"I did not! I was resting my eyes, like a wise villager.",a2:"Your eyes were snoring, {b}.",j:"Resting eyes that snore. We have all been there!"}];
+var BG=["I am glad you both cheer for me, even when you argue about redstone!","Please do not fight, you two. I need all the support I can get!","Great, now I have two fans who argue about my game. I feel very important!"];
+function segBanter(){
+  var pr=pickPair(),a=pr[0],b=pr[1],x={a:prof(a).first,b:prof(b).first},t=P(BAN);
+  return[
+    H(F(nr('bn_i',["Let us look at the crowd again.","Something is happening in the audience."]),x)+' '+F(t.h,x),function(){camPair(a,b);raise([a,b])},1),
+    A(a,F(t.a,x)),A(b,F(t.b,x)),A(a,F(t.a2,x),sfxLaugh),
+    H(F(t.j,x)),Gs(nr('bn_g',BG)),outro()];
+}
+var PR_R=["because {u} looks very calm","because I have a good feeling","because all the lifelines are still unused","because {u} knows more than the host","because the crowd is lucky tonight"];
+function segPredict(){
+  var gr=pickGroup(3),m=gr.g,x={u:username},idx=currentQuestionIdx,
+      a1=fmt(prize(Math.min(14,idx+2))),a2=fmt(prize(Math.min(14,idx+5)));
+  return[
+    H("Time for the big predictions! Three of you, three guesses. How far will "+username+" go tonight? "+prof(m[0]).first+", you first!",function(){camSide(gr.sd);raise(m)},1),
+    A(m[0],F("I say "+a1+", "+nr('pr_r',PR_R)+"!",x)),
+    H(prof(m[1]).first+", what is your prediction?"),
+    A(m[1],F("I say "+a2+", "+nr('pr_r',PR_R)+"!",x)),
+    H("And "+prof(m[2]).first+"? Do not be shy!"),
+    A(m[2],"I say the full million dollars! I have never been so sure of anything in my life.",sfxOoh),
+    H("Brave predictions! "+prof(m[2]).first+" is clearly a huge fan."),
+    Gs("Thank you all for the confidence! No pressure at all. Okay, a little pressure."),
+    outro()];
+}
+function segAdvice(){
+  var pr=pickPair(),a=pr[0],b=pr[1],x={u:username};
+  return[
+    H("Our audience has strong opinions about how to play this game. Let us hear two of them!",function(){camPair(a,b);raise([a,b])},1),
+    A(a,F("My advice, {u}: read each answer twice, and take your time.",x)),
+    A(b,F("No, no! Go with your first feeling. It is usually right!",x)),
+    H("Two schools of thought! Let us ask the audience. Applause for take your time!",playApplause),
+    {d:2200},
+    H("And now applause for trust your first feeling!",playApplause),
+    {d:2200},
+    H("Too close to call! "+username+", you will have to choose your own style."),
+    Gs("I think I will mix both. Slow reading, and a fast gut."),
+    outro()];
+}
+function segBirthday(){
+  var gr=pickGroup(3),a=gr.who,p=prof(a),x={first:p.first,age:p.age,u:username};
+  return[
+    H("Wait, I think I heard somebody shout something. Is it a birthday?",function(){camSide(gr.sd);raise(gr.g)},1),
+    H("Yes, you! Tell us your name, and how old are you today?",function(){camMem(a)},1),
+    A(a,F("I am {first}, and I am turning {age} today! My family brought me here as a surprise.",x),sfxOoh),
+    H(F("Happy birthday, {first}! Everybody, let us sing!",x)),
+    H(F("Happy birthday to you, happy birthday to you, happy birthday dear {first}, happy birthday to you!",x),playApplause,0,1),
+    A(a,"Thank you so much, everybody! This is the best birthday ever."),
+    Gs(F("Happy birthday, {first}! I will try to win this one for your birthday.",x)),
+    outro()];
+}
+var HK_R=["little brother","sister","cousin","grandma","dog","teacher"];
+function segHeckle(){
+  var gr=pickGroup(2),a=gr.who,p=prof(a),rel=P(HK_R),x={u:username,rel:rel,first:p.first};
+  return[
+    H("I think somebody in the crowd wants to tease our contestant. Go ahead!",function(){camSide(gr.sd);raise(gr.g)},1),
+    A(a,F("{u}, my {rel} plays Minecraft way better than you!",x),sfxOoh),
+    Gs(P(["Oh, really? Then bring your "+rel+" to the next show!","That is the nicest insult I have ever heard. Thank you!","Your "+rel+" must be a legend. Tell them I want a rematch."])),
+    A(a,F("Ha ha, I am just joking! You are doing great. Go, {u}!",x),sfxLaugh),
+    H("Friendly heckling, I love it! "+p.first+", you are a true fan."),
+    outro()];
+}
+var AQ=[
+ {q:"{u}, what will you buy first if you win the money?",a:["I would buy a very big cake for everyone in this room.","A new computer, and then a pizza. Maybe the pizza first.","I will save most of it, and buy a gift for my family."],r:["That is a very sweet plan!","A pizza first, a legend's choice.","Smart and kind. I like that."]},
+ {q:"{u}, are you really as calm as you look?",a:["Calm? My knees are shaking under this desk!","I am calm on the outside, but inside there is a creeper about to explode.","I am trying! Deep breaths, and a lot of hope."],r:["You hide it well!","Same here, and I am only watching.","Deep breaths work wonders."]},
+ {q:"{u}, who taught you to play Minecraft?",a:["My older cousin. He said I was terrible, and then I beat him.","Nobody! I learned by falling into a lot of holes.","My dad, and now I am better than him."],r:["The student has become the master!","Falling into holes is the best teacher.","Every dad is proud of that."]},
+ {q:"{u}, what is the scariest moment you ever had in the game?",a:["A creeper behind me in a dark cave. I screamed so loud, my family came running.","The Warden. I took my headphones off and went to bed.","Falling into lava with my best diamond sword."],r:["That sounds terrifying!","Smart decision. Sleeping is the best defence.","Oh, that hurts just to hear."]}];
+function segAsk(){
+  var gr=pickGroup(2),a=gr.who,p=prof(a),it=P(AQ),x={u:username,first:p.first};
+  return[
+    H(F("The audience has a question for {u}! {first}, go ahead.",x),function(){camSide(gr.sd);raise(gr.g)},1),
+    A(a,F(it.q,x)),
+    Gs(P(it.a)),
+    A(a,P(it.r),sfxAww),
+    H(P(["Great question, "+p.first+"!","The audience always asks the best questions.","I wish I had asked that one myself."])),
+    outro()];
+}
+var SEGS={interview:segInterview,banter:segBanter,predict:segPredict,advice:segAdvice,birthday:segBirthday,heckle:segHeckle,ask:segAsk};
+var KEYS=Object.keys(SEGS),CHANCE=0.6;
+
+var oChat=window.mcChat;
+window.mcChat=function(next){
+  if(M3.busy||localStorage.getItem('mc_nochat')==='1'||Math.random()>=CHANCE)return oChat?oChat.apply(this,arguments):(next&&next());
+  try{run(SEGS[nr('seg',KEYS)](),next)}catch(e){stop();return oChat?oChat.apply(this,arguments):(next&&next())}
+};
+['walkAway','toMenu','resetGameState','levelUp','beginGame','loadNextQuestion'].forEach(function(n){
+  var o=window[n];if(typeof o==='function')window[n]=function(){stop();return o.apply(this,arguments)}});
+})();
+</script>
 </body>
 </html>

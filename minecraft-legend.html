@@ -4346,25 +4346,18 @@ function startSound(){
   try{
     audioCtx.resume();var t=audioCtx.currentTime;
     mg=audioCtx.createGain();mg.gain.value=1;mg.connect(OUT);
-    var o=audioCtx.createOscillator(),l=audioCtx.createOscillator(),lg=audioCtx.createGain(),g=audioCtx.createGain(),f=audioCtx.createBiquadFilter();
-    o.type='sawtooth';o.frequency.value=620;l.frequency.value=2.2;lg.gain.value=260;l.connect(lg);lg.connect(o.frequency);
-    f.type='lowpass';f.frequency.value=1800;
-    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.09,t+.4);g.gain.setValueAtTime(.09,t+6);g.gain.linearRampToValueAtTime(.0001,t+8);
-    o.connect(f);f.connect(g);g.connect(mg);o.start(t);l.start(t);o.stop(t+8.2);l.stop(t+8.2);
-    var d=audioCtx.createOscillator(),dg=audioCtx.createGain();
-    d.type='sawtooth';d.frequency.setValueAtTime(55,t);d.frequency.exponentialRampToValueAtTime(110,t+7);
-    dg.gain.setValueAtTime(.0001,t);dg.gain.linearRampToValueAtTime(.12,t+1);dg.gain.linearRampToValueAtTime(.0001,t+8);
-    d.connect(dg);dg.connect(mg);d.start(t);d.stop(t+8.2);
-    try{playBoom(true)}catch(e){}
-    hb=setInterval(function(){
-      if(!alive||!mg)return;
-      [0,.2].forEach(function(dl){
-        var tt=audioCtx.currentTime+dl,h=audioCtx.createOscillator(),hg=audioCtx.createGain();
-        h.type='sine';h.frequency.setValueAtTime(80,tt);h.frequency.exponentialRampToValueAtTime(40,tt+.15);
-        hg.gain.setValueAtTime(.5,tt);hg.gain.exponentialRampToValueAtTime(.001,tt+.18);
-        h.connect(hg);hg.connect(mg);h.start(tt);h.stop(tt+.2);
-      });
-    },650);
+    /* one deep "dang": two falling tones + a soft thump */
+    [[190,.0],[143,.0]].forEach(function(p){
+      var o=audioCtx.createOscillator(),lp=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+      o.type='square';o.frequency.setValueAtTime(p[0],t);o.frequency.exponentialRampToValueAtTime(p[0]*.55,t+.55);
+      lp.type='lowpass';lp.frequency.value=900;
+      g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.8);
+      o.connect(lp);lp.connect(g);g.connect(mg);o.start(t);o.stop(t+.85);
+    });
+    var k=audioCtx.createOscillator(),kg=audioCtx.createGain();
+    k.type='sine';k.frequency.setValueAtTime(90,t);k.frequency.exponentialRampToValueAtTime(40,t+.4);
+    kg.gain.setValueAtTime(.35,t);kg.gain.exponentialRampToValueAtTime(.001,t+.45);
+    k.connect(kg);kg.connect(mg);k.start(t);k.stop(t+.5);
   }catch(e){}
 }
 
@@ -7480,6 +7473,44 @@ window.speakAs=function(who,text,done){
   }
   return oAs.call(this,who,text,done);
 };
+})();
+</script>
+  <style id="mc-real-css">
+#mcs canvas{filter:contrast(1.07) saturate(1.12) brightness(1.02)}
+#mc-bloom{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;mix-blend-mode:screen;opacity:.55}
+</style>
+<script id="mc-quiet-real">
+(function(){
+var COFFIN_MUSIC=false;   /* true = keep the Coffin Dance music on a wrong answer */
+var BLOOM=true;           /* soft glow around bright lights and the screen */
+var BLOOM_POWER=.55;
+
+/* ---------- quiet wrong answer ---------- */
+window.playGroan=function(){};                         /* no crowd groan */
+var oBeepBuzz=window.playBuzzer;
+window.playBuzzer=function(){ /* the "dang" is played by the alarm; keep only a very soft crowd gasp */
+  try{crowdReact('gasp')}catch(e){}
+};
+if(!COFFIN_MUSIC)window.mcCoffinPlay=function(){};
+
+/* ---------- more realistic picture ---------- */
+var M3=window.MC3D;
+if(!M3||!BLOOM||window.__mcBloom)return;window.__mcBloom=1;
+var S=document.getElementById('mcs');if(!S)return;
+var bc=document.createElement('canvas');bc.id='mc-bloom';S.appendChild(bc);
+var g=bc.getContext('2d'),src=M3.ren.domElement,f=0;
+if(!('filter' in g))return;
+(function loop(){
+  requestAnimationFrame(loop);
+  if((f++)%2)return;                                    /* every second frame, to stay light */
+  var w=Math.max(64,Math.round(S.clientWidth/4)),h=Math.max(36,Math.round(S.clientHeight/4));
+  if(bc.width!==w||bc.height!==h){bc.width=w;bc.height=h}
+  g.clearRect(0,0,w,h);
+  g.filter='blur(5px) brightness(1.5) contrast(1.6)';  /* only the bright parts survive and glow */
+  try{g.drawImage(src,0,0,w,h)}catch(e){}
+  g.filter='none';
+  bc.style.opacity=BLOOM_POWER;
+})();
 })();
 </script>
 </body>

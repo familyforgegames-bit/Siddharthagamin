@@ -7513,5 +7513,135 @@ if(!('filter' in g))return;
 })();
 })();
 </script>
+  <script id="mc-natural-thinking">
+(function(){
+if(window.__mcThink)return;window.__mcThink=1;
+
+var HOST_TALK=true;   /* false = only the guest thinks aloud, the host stays quiet */
+
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+function F(s,x){return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:m})}
+function lifelines(){
+  var N={'ll-5050':'fifty fifty','ll-poll':'ask the audience','ll-phone':'phone a friend'},a=[];
+  Object.keys(N).forEach(function(i){if(!$(i).classList.contains('used'))a.push(N[i])});
+  return a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:(a[0]||'');
+}
+
+/* ---------- guest's leaning for this question ---------- */
+var ST=null;
+function state(){
+  if(ST&&ST.q===currentQ)return ST;
+  var v=visIdx(),lean,other;
+  lean=(v.indexOf(currentQ.ans)>=0&&Math.random()<.65)?currentQ.ans:P(v);
+  var rest=v.filter(function(i){return i!==lean});
+  other=rest.length?P(rest):lean;
+  ST={q:currentQ,lean:'ABCD'[lean],leanI:lean,other:'ABCD'[other],otherI:other,i:0,spoke:0,busy:0};
+  return ST;
+}
+
+/* ---------- lines: calm -> confused -> nervous -> need help ---------- */
+var G={
+ calm:[
+  "Okay, I think the answer might be {a}, but let me think about it properly.",
+  "Alright, my first feeling says {a}. Let me not rush.",
+  "This looks fine. I think it is {a}, but I will check the others too.",
+  "Okay, nice and calm. {a} feels right, but let me think a little more.",
+  "Well, my gut says {a} already. Let me double check."],
+ confuse:[
+  "Well, it is quite confusing between {a} and {b}. Both look right to me.",
+  "Oh, now I am not so sure. It could be {a}, or maybe {b}.",
+  "Let me think. {a} sounds good, but {b} also sounds familiar.",
+  "I was sure about {a}, but now {b} is confusing me.",
+  "Okay, I am a bit stuck between {a} and {b}."],
+ nervous:[
+  "Oh, the time is going, and I am getting confused. Maybe I should use a lifeline, or just go with my feeling.",
+  "I have to decide soon. My feeling says {a}, but I am not fully sure.",
+  "The clock is moving fast now. Should I use a lifeline, or trust my gut?",
+  "Oh dear, I am getting nervous. I think {a}, but I am confused with {b}."],
+ help:[
+  "Oh no, the time is almost over, and I am not certain at all. I think I must ask for help now!",
+  "I really am not sure. I need help, I should use a lifeline right now!",
+  "Time is nearly up! I am not certain, so I must go for help!",
+  "Okay, no more time to think. A lifeline, now, please!"]
+};
+var HN={
+ enc:[
+  "Take your time. You are doing really well so far.",
+  "Think carefully. The audience is behind you.",
+  "Stay calm, there is still time on the clock.",
+  "Read it once more. You can do this.",
+  "Do not worry. Trust your knowledge."],
+ remind:[
+  "Remember, the clock is ticking. You still have {l} if you need help.",
+  "Time is moving. Do not forget, you can use {l}.",
+  "Stuck? You still have {l}. That is what they are for.",
+  "Halfway gone! You still have {l} available."],
+ remind0:[
+  "Time is moving, so trust your instincts. You can do this!",
+  "The clock is ticking. Go with your best feeling!"],
+ hurry:[
+  "Ten seconds left! Decide now, or use a lifeline: {l}.",
+  "Time is running out! Lock in an answer, or ask for help: {l}.",
+  "Hurry up, just a few seconds left!"],
+ hurry0:[
+  "Ten seconds left! Trust your gut and choose!",
+  "Time is running out! Go with your feeling!"]
+};
+
+/* the order things happen as the clock runs down: [seconds left, who, type] */
+var PLAN=[[27,'g','calm'],[22,'h','enc'],[18,'g','confuse'],[14,'h','remind'],[11,'g','nervous'],[8,'g','help'],[9.5,'h','hurry']];
+PLAN.sort(function(a,b){return b[0]-a[0]});
+
+function say(s,step,L){
+  s.busy=1;var done=false;
+  var fin=function(){if(done)return;done=true;s.busy=0};
+  setTimeout(fin,9000);
+  var x={a:s.lean,b:s.other,l:L};
+  if(step[1]==='g'){
+    var pool=G[step[2]],t=F(P(pool),x);
+    if(step[2]==='confuse'&&s.lean===s.other)t="Well, it is quite confusing, I cannot decide.";
+    s.spoke=1;speakAs('guest',t,fin);
+  }else{
+    var key=step[2]+(L?'':'0');
+    var pool2=HN[key]||HN[step[2]];
+    speakTextHuman(F(P(pool2),x),null,fin);
+  }
+}
+
+setInterval(function(){
+  try{
+    var vg=$('view-game');
+    if(!vg||!vg.classList.contains('active')||!currentQ||qLocked||!allRev())return;
+    if($('mc-ov').classList.contains('on')||window.__phoneActive||$('mc-fa'))return;
+    if(window.MC3D&&MC3D.busy)return;
+    if(speechSynthesis.speaking)return;
+    var s=state();if(s.busy)return;
+    var t=timerSeconds;if(!(t>0&&t<=29))return;
+    var step=PLAN[s.i];if(!step)return;
+    if(t>step[0])return;
+    if(t<step[0]-5){s.i++;return}                 /* too late for this one, skip it */
+    if(step[1]==='h'&&!HOST_TALK){s.i++;return}
+    s.i++;say(s,step,lifelines());
+  }catch(e){}
+},600);
+
+/* ---------- the line when you press an answer ---------- */
+var oF=window.askFinal;
+window.askFinal=function(sel,line,el){
+  try{
+    var s=ST&&ST.q===currentQ?ST:null,L='ABCD'[sel],t=currentQ.opts[sel],rem=timerSeconds;
+    if(s&&s.spoke){
+      var x={L:L,t:t,a:s.lean,b:s.other},ln;
+      if(rem>=20)ln=(L===s.lean)?P(["Like I said, my feeling was {L}. {L}, {t}.","I felt {L} from the start, and I still do. {L}, {t}."]):P(["I thought {a} first, but now {L} feels better. {L}, {t}.","After thinking about it, I feel {L} is right. {L}, {t}."]);
+      else if(rem>=10)ln=(L===s.lean||L===s.other)?P(["I was a bit confused between {a} and {b}, but I feel {L} is the right one. {L}, {t}.","It was confusing between {a} and {b}, but my feeling says {L}. {L}, {t}."]):P(["I was confused between {a} and {b}, but something tells me {L}. I will go with {L}, {t}.","I was thinking {a} or {b}, but now my feeling points to {L}. {L}, {t}."]);
+      else ln=P(["Okay, no more time! I was confused, but I will go with my feeling. {L}, {t}.","The clock is almost over, so I trust my gut. {L}, {t}!","I am not very certain, but there is no time left. {L}, {t}."]);
+      line=F(ln,x);if(rem<20)el=Math.max(el||0,rem<10?25:15);
+    }
+  }catch(e){}
+  return oF.call(this,sel,line,el);
+};
+})();
+</script>
 </body>
 </html>

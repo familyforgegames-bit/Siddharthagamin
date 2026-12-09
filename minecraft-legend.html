@@ -6923,5 +6923,51 @@ wrap('generateQuestion',function(o,a){
 });
 })();
 </script>
+  <script id="mc-monitor-cam-fix">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcMonCam)return;window.__mcMonCam=1;
+
+var GUEST_MONITOR=false;   /* true = bring the guest monitor back (also turned around, back to camera) */
+
+var sc=M3.sc;
+
+/* ---- 1. monitors: screen faces the person, camera sees only the back ---- */
+function fixMon(){
+  var found=0;
+  sc.children.forEach(function(o){
+    if(o.isGroup&&Math.abs(o.position.y-1.62)<.001&&Math.abs(o.position.z+1.95)<.001){
+      found++;
+      var host=o.position.x<0;
+      o.rotation.y=Math.PI+(host?.12:-.12);   /* screen now looks toward the person behind the desk */
+      o.visible=host||GUEST_MONITOR;
+    }
+    /* the soft glow sprite that belonged to the monitor */
+    if(o.isSprite&&Math.abs(o.scale.x-3.6)<.01&&Math.abs(o.scale.y-1.7)<.01){
+      o.visible=(o.position.x<0)||GUEST_MONITOR;
+    }
+  });
+  return found;
+}
+var tries=0,iv=setInterval(function(){
+  if(fixMon()>=2||++tries>40)clearInterval(iv);
+},300);
+
+/* ---- 2. camera: go to the guest the moment the guest speaks ---- */
+var prev=window.speakAs;
+window.speakAs=function(who,text,done){
+  var isG=(who==='guest'),d=done;
+  if(isG){
+    d=function(){
+      if(window.mcCamForce==='g')window.mcCamForce=null;
+      if(done)return done.apply(this,arguments);
+    };
+  }
+  var r=prev.call(this,who,text,d);
+  if(isG&&!M3.busy)window.mcCamForce='g';   /* set AFTER the director's random shot */
+  return r;
+};
+})();
+</script>
 </body>
 </html>

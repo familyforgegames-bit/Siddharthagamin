@@ -6923,5 +6923,76 @@ wrap('generateQuestion',function(o,a){
 });
 })();
 </script>
+  <script id="mc-desk-monitors">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcDeskMon)return;window.__mcDeskMon=1;
+
+/* ---- tuning knobs ---- */
+var X=2.5;          /* how far from the centre each monitor sits (bigger = closer to the person) */
+var Z=-1.7;         /* depth on the desk (more negative = further back) */
+var SIZE=1.15;      /* screen width */
+var TILT=0.42;      /* how far the screen leans back (0 = upright) */
+var GUEST_MON=true; /* false = only the host gets a monitor */
+
+var T=M3.T,sc=M3.sc,B=M3.B,M=M3.M,BM=M3.BM,cam=M3.cam;
+var dark=M('#14161e',6),W=SIZE,H=SIZE*.6;
+
+/* ---- hide every older monitor and its glow ---- */
+function hideOld(){
+  sc.children.forEach(function(o){
+    if(o.userData&&o.userData.deskMon)return;
+    if(o.isGroup&&Math.abs(o.position.y-1.62)<.01&&Math.abs(o.position.z+1.95)<.01)o.visible=false;
+    if(o.isSprite&&Math.abs(o.scale.x-3.6)<.01&&Math.abs(o.scale.y-1.7)<.01)o.visible=false;
+  });
+}
+hideOld();setInterval(hideOld,500);
+
+/* ---- build one small monitor ---- */
+function build(x,target,mode,accent){
+  var g=new T.Group();g.userData.deskMon=1;
+  g.position.set(x,1.6,Z);
+  g.rotation.y=Math.atan2(target[0]-x,target[1]-Z);          /* screen looks at the person */
+  sc.add(g);
+  B(.9,.06,.6,dark,0,.03,0,g);                                 /* base */
+  B(.14,.55,.14,dark,0,.3,-.05,g);                             /* neck */
+  var tl=new T.Group();tl.position.set(0,.62,-.05);tl.rotation.x=-TILT;g.add(tl);
+  B(W+.14,H+.14,.09,dark,0,0,-.05,tl);                         /* casing (the back you see from behind) */
+  var cv=document.createElement('canvas');cv.width=512;cv.height=307;
+  var tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=8;
+  var s=new T.Mesh(new T.PlaneGeometry(W,H),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+  s.position.z=.002;tl.add(s);
+  var led=B(W+.14,.03,.1,BM(accent),0,-H/2-.06,-.04,tl);led.material.toneMapped=false;
+  return {cv:cv,tex:tex,mode:mode,sig:''};
+}
+var mons=[build(-X,[-4.3,-3.6],'host',0xff6a3a)];
+if(GUEST_MON)mons.push(build(X,[4.3,-3.6],'guest',0x4ad8ff));
+
+/* ---- screen content ---- */
+function wrapT(g,s,mw){var w=String(s).split(' '),L=[],c='';
+  w.forEach(function(x){var t=c?c+' '+x:x;if(g.measureText(t).width>mw&&c){L.push(c);c=x}else c=t});
+  if(c)L.push(c);return L}
+function draw(m){
+  var g=m.cv.getContext('2d'),w=512,h=307,live=false;
+  try{live=!!(currentQ&&document.getElementById('view-game').classList.contains('active'))}catch(e){}
+  var gr=g.createLinearGradient(0,0,0,h);
+  if(m.mode==='host'){gr.addColorStop(0,'#2b0d10');gr.addColorStop(1,'#12060a')}
+  else{gr.addColorStop(0,'#0c2a5c');gr.addColorStop(1,'#050b1c')}
+  g.fillStyle=gr;g.fillRect(0,0,w,h);g.textBaseline='middle';
+  if(!live){
+    g.textAlign='center';g.fillStyle='#ffb703';g.font="28px 'Press Start 2P',monospace";g.fillText('MINECRAFT',w/2,110);
+    g.fillStyle='#4ade80';g.fillText('LEGEND',w/2,170);return;
+  }
+  g.textAlign='left';g.fillStyle=m.mode==='host'?'#ff9a6a':'#9ad7ff';g.font="12px 'Press Start 2P',monospace";
+  g.fillText(m.mode==='host'?'HOST CARD':String(username).toUpperCase(),14,18);
+  g.textAlign='right';g.fillStyle='#ffb703';g.fillText(fmt(prize(currentQuestionIdx)),w-14,18);
+  g.textAlign='center';g.fillStyle='#fff';
+  var n=26,L;for(;n>13;n-=2){g.font='700 '+n+"px Rajdhani,sans-serif";L=wrapT(g,currentQ.q,w-40);if(L.length*n*1.1<=82)break}
+  L.forEach(function(s,i){g.fillText(s,w/2,56+i*n*1.1)});
+  for(var i=0;i<4;i++){
+    var x=14+(i%2)*248,y=130+(i>>1)*84,ok=m.mode==='host'&&i===currentQ.ans;
+    var btn=document.getElementById('btn-opt-'+i),gone=btn&&btn.style.visibility==='hidden';
+    g.fillStyle=gone?'rgba(40,40,40,.6)':ok?'#0f6b3a':'rgba(10,24,52,.95)';g.fillRect(x,y,236,72);
+    g.strokeStyle=gone?'#444':ok?'#4ade80':'#2ec4ff';
 </body>
 </html>

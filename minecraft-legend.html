@@ -9428,5 +9428,395 @@ window.mcPost=function(n){
 };
 })();
 </script>
+  <!-- =====================================================================
+  FF FIGHT + JOKES + QUESTIONS + DIFFICULTY + GRAPHICS PATCH
+  Paste right before the final </body>, AFTER the last </script>.
+===================================================================== -->
+<script id="ff-fight-patch">
+(function(){
+var M3=window.MC3D;
+if(!M3||!window.THREE||window.__ffFightPatch)return;window.__ffFightPatch=1;
+
+/* ---------- tuning knobs ---------- */
+var SCOLD_CHANCE=0.45;     /* chance that a break after a correct answer starts with the host scolding the mobs */
+var SCOLD_COOLDOWN=90000;  /* ms between two scoldings */
+var CALM_MS=70000;         /* how long the mobs stay quiet after being scolded */
+var JOKE_CHANCE=0.28;      /* chance of a joke break */
+var BANK_CHANCE=0.5;       /* chance that a question comes from the new bank */
+var FIGHT_SOUND=0.03;      /* punch loudness (0 = silent) */
+var SHOW_FIGHT=true;       /* false = no fighting mobs */
+var GFX=true;              /* string lights, floor light pools, XP orbs */
+/* where the fights happen (x, z). Left / middle / right of the stage floor */
+var ARENAS=[
+ {x:-7.0,z:-5.0,a:'zombie',b:'steve'},
+ {x:-1.6,z:-5.4,a:'skeleton',b:'creeper'},
+ {x:7.2,z:-5.0,a:'villager',b:'pigman'}];
+
+var T=M3.T,sc=M3.sc,B=M3.B,M=M3.M,BM=M3.BM;
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+var bags={};
+function nr(k,arr){var b=bags[k];if(!b||!b.q.length){var q=arr.slice().sort(function(){return Math.random()-.5});if(b&&q.length>1&&q[q.length-1]===b.l)q.unshift(q.pop());b=bags[k]={q:q,l:null}}b.l=b.q.pop();return b.l}
+function wrap(n,fn){var o=window[n];if(typeof o==='function')window[n]=function(){return fn.call(this,o,arguments)}}
+function U(s){return String(s).replace(/\{u\}/g,username)}
+
+/* =====================================================
+   1. MOBS FIGHTING ON THE STAGE FLOOR
+   ===================================================== */
+var KINDS={
+ zombie:{skin:'#5b9a3d',body:'#2aa5b5',legs:'#3a3aa8',fd:function(r,m){r(1,3,2,1,'#111');r(5,3,2,1,'#111');r(3,4,2,1,'#3f7a2a');r(1,5,6,[1,2,3][m],'#243a1a')}},
+ steve:{skin:'#b98a68',body:'#c04a2a',legs:'#3b3b9a',fd:function(r,m){r(0,0,8,2,'#3a2414');r(1,3,2,1,'#fff');r(5,3,2,1,'#fff');r(2,3,1,1,'#3b3bd0');r(5,3,1,1,'#3b3bd0');r(3,4,2,1,'#9a6a4a');r(2,6,4,[1,2,2][m],'#6a3328')}},
+ skeleton:{skin:'#dcdcdc',body:'#cfcfcf',legs:'#d4d4d4',th:.3,fd:function(r,m){r(1,3,2,2,'#222');r(5,3,2,2,'#222');r(3,5,2,1,'#999');r(2,6,4,[1,2,2][m],'#333')}},
+ creeper:{skin:'#5cc45c',body:'#4caf50',legs:'#3f9a44',noArms:1,fd:function(r,m){r(1,2,2,2,'#111');r(5,2,2,2,'#111');r(3,4,2,2,'#111');r(2,6,4,[2,3,3][m],'#111')}},
+ villager:{skin:'#bd8b72',body:'#6b4a2f',legs:'#4a3220',fd:function(r,m){r(1,3,2,1,'#fff');r(5,3,2,1,'#fff');r(2,3,1,1,'#3a8a3a');r(5,3,1,1,'#3a8a3a');r(3,4,2,3,'#9a6a52');r(0,2,8,1,'#3a2a1a')}},
+ pigman:{skin:'#f0a8a8',body:'#9a6a4a',legs:'#6a4a3a',fd:function(r,m){r(1,3,2,1,'#222');r(5,3,2,1,'#222');r(2,5,4,2,'#d98080');r(3,5,1,1,'#7a3a3a');r(4,5,1,1,'#7a3a3a');r(2,7,4,[0,1,1][m]||0.5,'#4a1410')}}
+};
+function mkF(kind){
+ var d=KINDS[kind];
+ var p=M3.person({skin:d.skin,body:d.body,legs:d.legs,th:d.th,noArms:d.noArms,fd:d.fd});
+ p.g.scale.setScalar(1.1);p.g.visible=false;p.kind=kind;
+ /* speech bubble ("Sorry, boss!") */
+ var c=document.createElement('canvas');c.width=256;c.height=64;
+ var tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;
+ var sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthTest:false}));
+ sp.scale.set(2.2,.55,1);sp.position.set(0,3.3,0);sp.renderOrder=11;sp.visible=false;p.g.add(sp);
+ p.lab={c:c,tx:tx,sp:sp,until:0};
+ return p;
+}
+function say(p,txt,ms){
+ var l=p.lab,g=l.c.getContext('2d');
+ g.clearRect(0,0,256,64);g.fillStyle='#fff';g.fillRect(4,4,248,52);g.strokeStyle='#000';g.lineWidth=4;g.strokeRect(4,4,248,52);
+ g.fillStyle='#000';g.font="bold 20px monospace";g.textAlign='center';g.textBaseline='middle';g.fillText(txt,128,31);
+ l.tx.needsUpdate=true;l.sp.visible=true;l.until=performance.now()+(ms||2600);
+}
+var pairs=[];
+if(SHOW_FIGHT)ARENAS.forEach(function(a,i){
+ pairs.push({x:a.x,z:a.z,F:[mkF(a.a),mkF(a.b)],at:[0,0],nx:[performance.now()+i*500,performance.now()+i*500+400],hit:[1,1],kb:[0,0],gap:1.9});
+});
+var calmUntil=0,power=1,calmK=0,lastSnd=0,lastT=performance.now();
+var tmp=new T.Vector3();
+function hurt(pr,j){
+ var p=pr.F[j];pr.kb[j]=1;
+ try{M3.tint(p.g,0x990000);setTimeout(function(){M3.tint(p.g,0)},140)}catch(e){}
+ try{p.face(2);setTimeout(function(){p.face(0)},320)}catch(e){}
+ try{M3.burstAt(tmp.set(p.g.position.x,p.g.position.y+2.4,p.g.position.z),[0xffd23a,0xffffff,0xff8a1a],10,2.2,.1,.5,6)}catch(e){}
+ var now=performance.now();
+ if(FIGHT_SOUND>0&&now-lastSnd>380){lastSnd=now;try{M3.tone(160+Math.random()*60,60,.1,'square',FIGHT_SOUND)}catch(e){}}
+}
+function fightFrame(n){
+ var vg=$('view-game'),active=vg&&vg.classList.contains('active'),now=performance.now(),dt=Math.min(.05,(now-lastT)/1000),t=n/1000;lastT=now;
+ pairs.forEach(function(pr){pr.F.forEach(function(p){p.g.visible=!!active})});
+ if(!active)return;
+ calmK+=((now<calmUntil?1:0)-calmK)*.05;
+ pairs.forEach(function(pr){
+  for(var i=0;i<2;i++){
+   var p=pr.F[i],ds=i?-1:1,g=p.g,swing=0;
+   if(calmK<.6&&now>pr.nx[i]){pr.at[i]=now;pr.nx[i]=now+(650+Math.random()*1100)/power;pr.hit[i]=0}
+   var u=(now-pr.at[i])/380;
+   if(u>=0&&u<=1&&calmK<.6){swing=Math.sin(u*Math.PI);if(u>.5&&!pr.hit[i]){pr.hit[i]=1;hurt(pr,1-i)}}
+   pr.kb[i]=Math.max(0,pr.kb[i]-dt*3);
+   var k=pr.kb[i],free=1-calmK;
+   g.position.x=pr.x+(i?1:-1)*(pr.gap/2+calmK*.7)+ds*swing*.55*free-ds*k*.5;
+   g.position.z=pr.z;
+   g.position.y=Math.abs(Math.sin(t*7+i))*.06*free+k*.12;
+   g.rotation.y=ds*Math.PI/2*free;
+   g.rotation.z=k*.3*ds*-1;
+   if(p.ar){
+    p.ar.rotation.x=(-1.7*swing-(1-swing)*(.3+Math.sin(t*7+i)*.2))*free;
+    p.al.rotation.x=(-.9+Math.sin(t*6+i)*.3)*free;
+   }
+   g.children[2].rotation.x=Math.sin(t*8+i)*.4*free;g.children[3].rotation.x=-Math.sin(t*8+i)*.4*free;
+   p.head.rotation.x=calmK*.45;
+   var l=p.lab;if(l.sp.visible&&now>l.until)l.sp.visible=false;
+  }
+ });
+}
+
+/* =====================================================
+   2. HOST SCOLDS THE MOBS
+   ===================================================== */
+var SC=["Guys, calm down! We are having a quiz here. Let {u} focus, please!",
+"Hey, hey, hey! Enough fighting, you lot! {u} is trying to concentrate.",
+"Excuse me! Zombies, skeletons, everyone! Take it outside. We are in the middle of a quiz.",
+"Guys, please! This is a quiz show, not an arena. Let {u} focus.",
+"Oh dear, not again! Calm down, all of you. {u} needs some silence to think.",
+"Stop it, you lot! Do you want to play for a million dollars? No? Then let {u} focus!",
+"Order, order! Calm down, guys. We are having a quiz here, and {u} deserves some peace.",
+"Come on, guys, behave! One more punch, and you are all out of the studio.",
+"Mobs, whatever you are, calm down! {u} is trying to win a fortune here.",
+"Hey, stop that! Fighting is for the Nether. In this studio, we play quiz!",
+"Guys, guys, guys! Calm down, we are live on air. Let {u} focus on the game.",
+"Pause the battle, please! A quiz needs concentration, and so does our contestant."];
+var GS=["Thank you! I could not hear my own thoughts.","Phew, finally some peace. Thanks, host!","They are so loud! But I am ready now.","I did not know where to look! Thank you.","Honestly, I thought it was part of the show."];
+var SH=["Now, where were we? Let us carry on!","Thank you, gentlemen. And now, back to the game.","Good. Peace and quiet. Let us continue!"];
+var SORRY=["Sorry, boss!","We stop!","He started it!","Sorry...","Okay, okay!","Oops!"];
+var sT=0,lastScold=0;
+function rmBtn(id){var b=$(id);if(b)b.remove()}
+function stopScold(){sT++;if(window.mcCamForce==='w')window.mcCamForce=null;power=1;rmBtn('ff-skipscold')}
+function canScold(){
+ return pairs.length&&!M3.busy&&!window.__phoneActive&&performance.now()>calmUntil&&performance.now()-lastScold>SCOLD_COOLDOWN&&Math.random()<SCOLD_CHANCE&&$('view-game')&&$('view-game').classList.contains('active');
+}
+function scold(done){
+ var t=++sT;lastScold=performance.now();power=2.6;window.mcCamForce='w';
+ var end=function(){if(t!==sT)return;stopScold();done()};
+ var b=document.createElement('button');b.id='ff-skipscold';b.textContent='SKIP \u25B6';
+ b.style.cssText="position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:12px 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#9ad7ff,#2a86d4)";
+ b.onclick=function(){if(t!==sT)return;try{stopSpeech()}catch(e){}calmUntil=performance.now()+CALM_MS;end()};document.body.appendChild(b);
+ setTimeout(function(){
+  if(t!==sT)return;
+  speakTextHuman(U(nr('sc',SC)),function(){
+    calmUntil=performance.now()+CALM_MS;power=1;
+    pairs.forEach(function(pr){pr.F.forEach(function(p,i){setTimeout(function(){say(p,nr('sorry',SORRY),2600)},i*500+Math.random()*600)})});
+  },function(){
+    if(t!==sT)return;
+    speakAs('guest',nr('gs',GS),function(){
+      if(t!==sT)return;
+      if(Math.random()<.5)speakTextHuman(nr('sh',SH),null,end);else end();
+    });
+  });
+ },1800);
+}
+
+/* =====================================================
+   3. MORE JOKES
+   ===================================================== */
+var J=[
+["Why did the Creeper fail his exam?","Because he kept blowing it!"],
+["What do you call a Zombie who loves music?","A rock and roll-ing stone dead!"],
+["Why did the Enderman cross the road?","He did not. He teleported!"],
+["What is a Skeleton's favourite room in the house?","The living room!"],
+["Why do Piglins make bad chefs?","They only trade for gold, not for taste!"],
+["What do you call a Villager who sells too many emeralds?","A hmm-ilionaire!"],
+["Why was the Wither so grumpy?","He woke up on the wrong side of the three heads!"],
+["How do Endermen stay cool?","They use a block fan!"],
+["Why did the cow wear a bell in Minecraft?","So the player could find the moo-vement!"],
+["What do you call a pig that plays Minecraft?","A hamercraft player!"],
+["Why did the player take a ladder to the Nether?","To climb out of the lava, of course!"],
+["What is a ghast's favourite drink?","Tears on the rocks!"],
+["Why do Blazes make good friends?","They always light up the room!"],
+["Why did the chicken refuse to play hide and seek?","It was afraid of being egg-sposed!"],
+["What does a Zombie Piglin say when it is hungry?","Feed me bacon-ly!"],
+["Why are Axolotls so calm?","They always go with the flow!"],
+["What do you call a Creeper at a party?","The life of the blast!"],
+["Why did the Iron Golem get a job at the bank?","He wanted to be a real metal worker!"],
+["What do you call a sleepy Phantom?","A nap-tom!"],
+["Why did the Skeleton get kicked out of the library?","He kept rattling the shelves!"],
+["What is the fastest mob in the Nether?","The Strider, because he is always on a hot streak!"],
+["Why did the diamond get into college?","Because it was very bright!"],
+["What do Pandas say before a big meal?","Bam-boo appetit!"],
+["Why did the Witch bring a laptop to the swamp?","To check her spell-ing!"],
+["What kind of shoes do Endermen wear?","Teleport-ers!"],
+["How does a Villager answer the phone?","Hmm hmm, who is calling?"],
+["What do you call a bee who is good at Minecraft?","A hive-lander legend!"],
+["Why did the redstone lamp go to school?","To get a little brighter!"],
+["Why was the Warden so quiet at the party?","He could not hear anybody, but everybody could hear him!"],
+["What is a Creeper's favourite music?","Heavy meltdown!"],
+["Why did the sheep get a haircut in Minecraft?","Because the shears said so!"],
+["What did the miner say to the cave?","Stop echoing me!"],
+["Why do Dolphins never get lost in Minecraft?","They always know where the treasure is!"],
+["What do you call a Skeleton who never gives up?","A bone-afide champion!"],
+["Why did the Snow Golem refuse to go to the desert?","He did not want to melt down!"],
+["What do you call two Enderman who live together?","Roommates who never look at each other!"],
+["Why did the TNT go to therapy?","It had too many explosive feelings!"],
+["What do you get when a Creeper meets a pillow?","A boom cushion!"],
+["Why do Llamas make great players?","They always spit out the best moves!"],
+["Why did the player build a house out of glass?","So that he could see the zombies coming!"]];
+var JR=["Ha ha ha! That is terrible, and I love it!","Oh no, that was so bad! Tell me another one!","Hee hee hee! I will remember that one!","Ha ha! My sides hurt. Good one!","Groan! But also, ha ha ha!","Ha ha ha ha! You should do this for a living!"];
+var JI=["Here is one for you!","I have a joke for you!","Let me tell you a joke!","Are you ready for a joke?"];
+var GI=["Host, I have a joke for you!","Can I tell you a joke, host?","I heard a funny one, can I try it on you?"];
+var HG=["Hmm, I give up. Tell me!","No idea. Go on, surprise me!","Oh, I like jokes. Tell me the answer!"];
+var GG=["Hmm, I do not know. Tell me!","I give up. What is it?","Oh, I like this one. Go on!"];
+var HR=["Ha ha ha! That is a good one!","Oh dear, ha ha ha! I did not see that coming!","Ha ha, that is so bad it is good!","Ha ha ha! I am going to steal that one."];
+var jT=0;
+function jokePick(){
+ var used=[];try{used=JSON.parse(localStorage.getItem('ff_jokes2')||'[]')}catch(e){}
+ var fr=[];for(var i=0;i<J.length;i++)if(used.indexOf(i)<0)fr.push(i);
+ if(!fr.length){used=[];for(var k=0;k<J.length;k++)fr.push(k)}
+ var c=P(fr);used.push(c);try{localStorage.setItem('ff_jokes2',JSON.stringify(used))}catch(e){}
+ return J[c];
+}
+function jokeSeg(next){
+ var t=++jT,j=jokePick(),gj=Math.random()<.35,st;
+ if(gj)st=[['g',P(GI)],['h',P(["Of course! Go ahead.","Oh good, I love jokes. Go on!"])],['g',j[0]],['h',P(HG)],['g',j[1]],['h',P(HR)]];
+ else st=[['h',P(JI)+' '+j[0]],['g',P(GG)],['h',j[1]],['g',P(JR)]];
+ var b=document.createElement('button');b.id='ff-skipjoke';b.textContent='SKIP \u25B6';
+ b.style.cssText="position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:12px 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#ffd56a,#fb8500)";
+ b.onclick=function(){if(t!==jT)return;try{stopSpeech()}catch(e){}jT++;rmBtn('ff-skipjoke');next()};document.body.appendChild(b);
+ var i=0;
+ (function nx(){
+  if(t!==jT)return;
+  if(i>=st.length){rmBtn('ff-skipjoke');return next()}
+  var s=st[i++],go=function(){setTimeout(nx,220)};
+  s[0]==='h'?speakTextHuman(s[1],null,go):speakAs('guest',s[1],go);
+ })();
+}
+
+/* chat break: scold first (sometimes), then joke or the normal chat */
+var oChat=window.mcChat;
+window.mcChat=function(next){
+ var self=this;
+ if(M3.busy||localStorage.getItem('mc_nochat')==='1'||window.__phoneActive)return oChat?oChat.apply(this,arguments):next();
+ var go=function(){if(Math.random()<JOKE_CHANCE)jokeSeg(next);else if(oChat)oChat.call(self,next);else next()};
+ if(canScold())scold(go);else go();
+};
+['walkAway','toMenu','resetGameState','levelUp','beginGame','loadNextQuestion'].forEach(function(n){
+ wrap(n,function(o,a){stopScold();jT++;rmBtn('ff-skipjoke');return o.apply(this,a)});
+});
+
+/* =====================================================
+   4. MORE QUESTIONS + DIFFICULTY SWITCH
+   difficulty(1-10)|question|CORRECT|wrong|wrong|wrong
+   ===================================================== */
+var RAW=`
+1|What do you get from mining Coal Ore?|Coal|Iron|Gold|Redstone
+1|What do you craft Planks from?|Logs|Dirt|Sand|Wool
+1|What is the name of the default female player skin?|Alex|Steve|Kai|Zuri
+1|Which mob drops Bones?|Skeleton|Cow|Sheep|Squid
+1|What do you craft a Door from?|Planks|Sand|Wool|Glass
+2|Which mob drops Ink Sacs?|Squid|Cow|Chicken|Bat
+2|Which item lets you steer a Pig?|Carrot on a Stick|Fishing Rod|Lead|Shears
+2|Which mob drops Ghast Tears?|Ghast|Blaze|Slime|Witch
+2|What do you get from smelting Netherrack?|Nether Brick|Quartz|Stone|Coal
+2|What colour is Lapis Lazuli?|Blue|Green|Red|Yellow
+2|What do you need to craft a Fishing Rod?|Sticks and String|Sticks and Wool|Iron and String|Planks and Leather
+3|What do you get from 9 Gold Ingots?|Gold Block|Gold Ore|Golden Apple|Gold Nugget
+3|Which mob rides a Spider in a Spider Jockey?|Skeleton|Zombie|Creeper|Witch
+3|Which mob carries a Crossbow?|Pillager|Zombie|Drowned|Witch
+3|What does a Phantom drop?|Phantom Membrane|Bone|String|Feather
+3|In which dimension do Strongholds generate?|The Overworld|The Nether|The End|The Aether
+3|How do you tame a Horse?|Ride it again and again|Feed it bones|Use a Name Tag|Throw potions at it
+3|What do you craft from 4 Sand?|Sandstone|Glass|Clay|Gravel
+4|What does Bone Meal do to crops?|Makes them grow faster|Makes them rot|Turns them into seeds|Gives them armor
+4|What do you get when lightning hits a Creeper?|A Charged Creeper|A Zombie|A Piglin|Nothing happens
+4|Which structure can spawn Evokers?|Woodland Mansion|Ocean Monument|Desert Temple|Igloo
+4|Which item stops a mob from despawning?|Name Tag|Lead|Saddle|Compass
+4|What do you craft from 4 Clay Balls?|Clay Block|Brick Block|Terracotta|Flower Pot
+5|Which villager profession uses a Composter?|Farmer|Butcher|Cleric|Mason
+5|How many Iron Ingots does a Shield need?|1|2|3|6
+5|How many items can one Coal smelt in a Furnace?|8|4|10|16
+5|How many Wool do 4 Beds need in total?|12|8|16|10
+5|How many Iron Ingots do 5 Buckets need in total?|15|10|20|5
+5|How many Diamonds do 2 Diamond Chestplates and 1 Diamond Helmet need in total?|21|13|18|24
+5|How many HP does a Chicken have?|4|2|8|10
+5|The Nether ceiling is made of which block?|Bedrock|Obsidian|Netherrack|Basalt
+5|What do you craft from 4 Snowballs?|Snow Block|Ice|Snow Golem|Packed Ice
+5|What do you craft from 9 Iron Nuggets?|Iron Ingot|Iron Block|Chain|Bucket
+6|Which colour of Mooshroom is the rare one?|Brown|Red|Blue|Green
+6|Which sheep colour is the rarest to spawn naturally?|Pink|Black|Brown|Gray
+6|Which is the rarest natural colour of an Axolotl?|Blue|Pink|Gold|Cyan
+6|What repairs an Elytra?|Phantom Membrane|Leather|Scute|Iron Ingot
+6|What repairs Netherite tools in an anvil?|Netherite Ingot|Netherite Scrap|Diamond|Ancient Debris
+6|Which block can NOT be used to build a Beacon pyramid?|Obsidian|Iron Block|Gold Block|Emerald Block
+6|Which block can the Wither NOT destroy?|Bedrock|Obsidian|Stone|Glass
+6|How many HP does a Creeper have?|20|10|30|40
+6|Which version is called the Wild Update?|1.19|1.17|1.20|1.16
+6|What do you craft from 4 Quartz in a 2 by 2 square?|Block of Quartz|Quartz Pillar|Quartz Slab|Nether Brick
+7|What repairs a Turtle Shell helmet?|Scutes|Leather|Shells|Seagrass
+7|What repairs a Shield?|Planks|Iron Ingot|Leather|Sticks
+7|How many items can a Lava Bucket smelt?|100|64|50|200
+7|Which update is version 1.16?|Nether Update|Caves and Cliffs|Update Aquatic|Wild Update
+7|Which update is version 1.14?|Village and Pillage|Buzzy Bees|Update Aquatic|Nether Update
+7|Which update is version 1.13?|Update Aquatic|Buzzy Bees|Nether Update|Village and Pillage
+7|How many HP does a Ghast have?|10|20|5|30
+7|What do you need to craft a Lead?|String and a Slimeball|String and Leather|Rope and Slime|Iron and String
+7|What do you need to craft a Golden Carrot?|Gold Nuggets and a Carrot|Gold Ingots and a Carrot|A Gold Block and a Carrot|A Golden Apple and a Carrot
+8|How many HP does a Blaze have?|20|10|30|40
+8|How many HP does an Enderman have?|40|20|30|60
+8|How many HP does an Iron Golem have?|100|50|200|40
+8|How many HP does a Ravager have?|100|50|200|40
+8|How many items can a Blaze Rod smelt?|12|8|16|24
+8|How far can a Sculk Sensor detect vibrations, in blocks?|8|4|16|32
+8|On which date was Minecraft 1.0 released?|November 18, 2011|May 17, 2009|December 20, 2010|July 4, 2012
+8|What do you need to craft a Glistering Melon Slice?|Gold Nuggets and a Melon Slice|A Gold Ingot and a Melon Slice|A Gold Block and a Melon|Sugar and a Melon Slice
+8|What do you need to craft a Fermented Spider Eye?|Spider Eye, Sugar and Brown Mushroom|Spider Eye and Red Mushroom|Spider Eye and Sugar|Spider Eye, Honey and Brown Mushroom
+9|How many HP does a Guardian have?|30|15|20|40
+9|How many HP does a Witch have?|26|20|30|40
+9|How many HP does a Piglin Brute have?|50|16|40|100
+9|How many HP does an Elder Guardian have?|80|40|60|100
+9|How many blocks is the range of a full 4 tier Beacon in Java Edition?|50|20|30|100
+9|Which potion do you get by adding a Fermented Spider Eye to a Potion of Swiftness?|Slowness|Weakness|Harming|Invisibility
+9|Which potion do you get by adding a Fermented Spider Eye to a Potion of Night Vision?|Invisibility|Slowness|Poison|Weakness
+9|Which potion do you get by adding a Fermented Spider Eye to a Potion of Healing?|Harming|Poison|Weakness|Slowness
+10|How many XP points in total are needed to reach level 30?|1395|910|1507|1200
+10|How many XP points in total are needed to reach level 20?|550|400|700|620
+10|About what fraction of chunks are slime chunks in Java Edition?|1 in 10|1 in 5|1 in 20|1 in 50
+10|Which potion do you get by adding a Fermented Spider Eye to a Potion of Poison?|Harming|Weakness|Slowness|Invisibility
+`;
+var NB=RAW.trim().split('\n').map(function(l){var p=l.split('|').map(function(s){return s.trim()});return{d:+p[0],q:p[1],c:p[2],w:p.slice(3,6)}})
+ .filter(function(b){return b.d&&b.q&&b.c&&b.w.length===3});
+var HK='ff_bank3_hist',hist=[];try{hist=JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){}
+var DIFFS=[['EASY',-2],['NORMAL',0],['HARD',2],['EXPERT',3.5],['LEGEND',5]],di=1;
+try{var s0=parseInt(localStorage.getItem('ff_diff_idx'));if(s0>=0&&s0<DIFFS.length)di=s0}catch(e){}
+var oGen=window.generateQuestion;
+window.generateQuestion=function(){
+ var idx=currentQuestionIdx,shift=Math.round(DIFFS[di][1]/.3);
+ var target=Math.max(1,Math.min(10,1+(idx+shift+(level-1)*15)*.3));
+ if(Math.random()<BANK_CHANCE){
+  var c=NB.filter(function(b){return Math.abs(b.d-target)<=1.3&&hist.indexOf(b.q)<0});
+  if(!c.length&&hist.length){hist=[];c=NB.filter(function(b){return Math.abs(b.d-target)<=1.3})}
+  if(c.length){
+   var b=P(c);hist.push(b.q);try{localStorage.setItem(HK,JSON.stringify(hist.slice(-400)))}catch(e){}
+   var q=mk(b.q,b.c,b.w);q.key='ff3|'+b.q;return q;
+  }
+ }
+ currentQuestionIdx=Math.max(0,idx+shift);
+ try{return oGen.apply(this,arguments)}finally{currentQuestionIdx=idx}
+};
+/* difficulty button on the mode screen */
+var vm=$('view-modes');
+if(vm){
+ var card=document.createElement('div');card.className='mode-card';
+ var draw=function(){card.innerHTML='<div class="mode-title" style="font-size:12px">\uD83C\uDF9A DIFFICULTY: '+DIFFS[di][0]+'</div><p style="color:#aaa;font-size:14px">Click to change. Applies to the next question.</p>'};
+ card.onclick=function(){di=(di+1)%DIFFS.length;try{localStorage.setItem('ff_diff_idx',di)}catch(e){}draw();try{toast('Difficulty: '+DIFFS[di][0])}catch(e){}};
+ draw();vm.appendChild(card);
+}
+
+/* =====================================================
+   5. GRAPHICS: string lights, floor light pools, XP orbs
+   ===================================================== */
+var bulbs=[],orbs=[],pools=[];
+if(GFX){
+ /* string lights across the back of the ceiling */
+ var pts=[];
+ for(var i=0;i<=26;i++){var x=-13+i,y=9.7-Math.sin(i/26*Math.PI)*.0-(Math.pow((i%9)-4.5,2)/20.25)*-0.0;pts.push(new T.Vector3(x,9.75-Math.sin(((i%9)/9)*Math.PI)*.55,-11.4))}
+ var lg=new T.BufferGeometry().setFromPoints(pts);
+ sc.add(new T.Line(lg,new T.LineBasicMaterial({color:0x222222})));
+ pts.forEach(function(p,i){
+  var m=new T.Mesh(new T.BoxGeometry(.22,.3,.22),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
+  m.position.set(p.x,p.y-.2,p.z);sc.add(m);bulbs.push(m);
+ });
+ /* soft light pools on the floor under the spotlights */
+ [[-8,0xffd24a],[-3,0x4ad8ff],[3,0xff4ad8],[8,0x7cff6a]].forEach(function(a){
+  var m=new T.Mesh(new T.CircleGeometry(2.2,32),new T.MeshBasicMaterial({color:a[1],transparent:true,opacity:.07,blending:T.AdditiveBlending,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.position.set(a[0],.07,-7.5);sc.add(m);pools.push(m);
+ });
+ /* floating XP orbs */
+ for(var k=0;k<16;k++){
+  var o=new T.Mesh(new T.BoxGeometry(.13,.13,.13),new T.MeshBasicMaterial({color:0xb6ff3b,toneMapped:false}));
+  sc.add(o);orbs.push({m:o,x:-12+Math.random()*24,z:-12+Math.random()*7,p:Math.random()*8,s:.25+Math.random()*.25});
+ }
+}
+function gfxFrame(n){
+ var t=n/1000;
+ bulbs.forEach(function(m,i){m.material.color.setHSL((i*.07+Math.floor(t*1.5+i)%3*.33)%1,.9,.35+.3*Math.abs(Math.sin(t*2+i)))});
+ orbs.forEach(function(o){
+  var y=((t*o.s+o.p)%8);
+  o.m.position.set(o.x+Math.sin(t*.8+o.p)*.4,.4+y,o.z);
+  var f=Math.min(1,y/.6,(8-y)/1.2);o.m.scale.setScalar(Math.max(.01,f));
+  o.m.rotation.y=t*2+o.p;
+ });
+}
+
+/* =====================================================
+   MAIN LOOP HOOK
+   ===================================================== */
+var prev=window.mcPost;
+window.mcPost=function(n){
+ if(prev)prev(n);
+ try{fightFrame(n)}catch(e){}
+ try{if(GFX)gfxFrame(n)}catch(e){}
+};
+})();
+</script>
 </body>
 </html>

@@ -94,31 +94,6 @@ body.fmt-fit #stage{width:100%;height:100%}
   <p class="muted">Tip: use headphones, so the game sound is not picked up by your mic.</p>
 
   <hr>
-  <div id="gs-box" style="margin:14px 0;padding:12px;border:1px solid #2a3350;border-radius:10px;background:#0d1426;color:#fff;font:14px sans-serif">
-  <div style="margin-bottom:6px">Game speed: <b id="gs-val">1.00x</b></div>
-  <input id="gs-range" type="range" min="0.6" max="2" step="0.05" value="1" style="width:100%">
-  <div style="display:flex;gap:6px;margin-top:8px">
-    <button type="button" id="gs-slow" style="flex:1;padding:8px;border-radius:6px;border:0;background:#2b3350;color:#fff;cursor:pointer">Slower</button>
-    <button type="button" id="gs-norm" style="flex:1;padding:8px;border-radius:6px;border:0;background:#2b3350;color:#fff;cursor:pointer">1x</button>
-    <button type="button" id="gs-fast" style="flex:1;padding:8px;border-radius:6px;border:0;background:#2b3350;color:#fff;cursor:pointer">Faster</button>
-  </div>
-</div>
-<script>
-(function(){
-  var r=document.getElementById('gs-range'),v=document.getElementById('gs-val'),speed=1;
-  try{var s=parseFloat(localStorage.getItem('live_game_speed'));if(s>=0.6&&s<=2)speed=s}catch(e){}
-  function frame(){return document.getElementById('game')||document.querySelector('iframe')}
-  function send(){var f=frame();if(f&&f.contentWindow)f.contentWindow.postMessage({type:'mc-speed',value:speed},'*')}
-  function set(x){speed=Math.round(Math.max(0.6,Math.min(2,x))*20)/20;r.value=speed;v.textContent=speed.toFixed(2)+'x';try{localStorage.setItem('live_game_speed',speed)}catch(e){}send()}
-  r.oninput=function(){set(parseFloat(r.value))};
-  document.getElementById('gs-slow').onclick=function(){set(speed-.1)};
-  document.getElementById('gs-fast').onclick=function(){set(speed+.1)};
-  document.getElementById('gs-norm').onclick=function(){set(1)};
-  var f=frame();if(f)f.addEventListener('load',function(){setTimeout(send,800)});
-  document.addEventListener('click',function(e){if(e.target&&e.target.textContent&&/RELOAD GAME/i.test(e.target.textContent))setTimeout(send,2500)});
-  set(speed);
-})();
-</script>
   <button id="skip">&#9197; SKIP INTRO / BREAK / CHAT</button>
   <button id="testbreak">&#9749; TEST BREAK (music + ad)</button>
   <p class="muted">To test the break: click once inside the game box first, then press TEST BREAK.</p>

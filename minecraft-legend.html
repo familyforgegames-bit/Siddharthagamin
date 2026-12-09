@@ -5993,5 +5993,140 @@ pickEl.value=window.__mcMob||'knight';
 mcSetMob(window.__mcMob||'knight');
 })();
 </script>
+  <!-- =====================================================================
+  VISUAL UPGRADE PATCH
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the very last script (after "ff-characters-v2").
+  Nothing else needs to change. live.html gets it automatically.
+  Tuning knobs are at the top of the script.
+===================================================================== -->
+<style id="mc-visual-css">
+/* cinematic finish on the 3D stage: soft vignette + fine film grain */
+#mcs::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:4;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.42) 100%)}
+#mcs::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+</style>
+<script id="mc-visual-js">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcVisual)return;window.__mcVisual=1;
+
+/* ---------- tuning knobs ---------- */
+var BEVEL=0.2;          /* roundness of bodies and heads (0 = blocky, 0.3 = very round) */
+var EXPOSURE=1.12;      /* overall brightness */
+var ENV_STRENGTH=0.35;  /* strength of reflections on walls, props, clothes */
+var FLOOR_GLOSS=0.18;   /* stage floor roughness: lower = shinier */
+var GLOW=true;          /* soft glow around torches and lamps */
+
+var T=M3.T,sc=M3.sc,ren=M3.ren;
+var maxAniso=ren.capabilities.getMaxAnisotropy?ren.capabilities.getMaxAnisotropy():4;
+
+/* ---------- 1. ROUNDED, BEVELLED CHARACTERS (UVs kept, so faces and lip-sync still work) ---------- */
+function roundBox(geo,seg){
+  var p=geo.parameters,w=p.width,h=p.height,d=p.depth,m=Math.min(w,h,d);
+  if(m<.12)return null;                       /* leave thin things (arrows, bowstrings) alone */
+  var r=Math.min(m*BEVEL,.14),g=new T.BoxGeometry(w,h,d,seg,seg,seg);
+  var pos=g.attributes.position,nor=g.attributes.normal,
+      hx=w/2-r,hy=h/2-r,hz=d/2-r,v=new T.Vector3(),c=new T.Vector3();
+  for(var i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i);
+    c.set(Math.max(-hx,Math.min(hx,v.x)),Math.max(-hy,Math.min(hy,v.y)),Math.max(-hz,Math.min(hz,v.z)));
+    v.sub(c);
+    if(v.lengthSq()>1e-8){
+      v.normalize();
+      pos.setXYZ(i,c.x+v.x*r,c.y+v.y*r,c.z+v.z*r);
+      nor.setXYZ(i,v.x,v.y,v.z);              /* smooth shading on the rounded edges */
+    }
+  }
+  pos.needsUpdate=true;nor.needsUpdate=true;
+  g.userData.round=1;return g;
+}
+function roundGroup(root,seg){
+  if(!root)return;
+  root.traverse(function(o){
+    if(!o.isMesh||!o.geometry||o.geometry.type!=='BoxGeometry'||o.geometry.userData.round)return;
+    var g=roundBox(o.geometry,seg);
+    if(g){var old=o.geometry;o.geometry=g;old.dispose()}
+    else o.geometry.userData.round=1;
+  });
+}
+function roundAll(){
+  [M3.H,M3.G,M3.SKL,M3.CR,M3.ENDER].forEach(function(P){if(P)roundGroup(P.g,4)});
+  (M3.AUD||[]).forEach(function(a){roundGroup(a.g,2)});
+  /* cave creatures created during the dark intro */
+  sc.children.forEach(function(o){if(o.isGroup&&!o.userData.rd&&o.children.length>5&&o.children[0].isMesh){roundGroup(o,3)}});
+}
+
+/* ---------- 2. REFLECTIONS: a small studio "environment" lights every material ---------- */
+try{
+  var pm=new T.PMREMGenerator(ren),es=new T.Scene();
+  es.add(new T.Mesh(new T.BoxGeometry(40,20,40),new T.MeshBasicMaterial({color:0x1a1c26,side:T.BackSide})));
+  [[0,9.5,0,16,.3,6,0xfff1d6,6],[-14,5,0,.3,6,14,0x7fb4ff,3],[14,5,0,.3,6,14,0xffa8e0,3],[0,4,-16,18,6,.3,0xffd9a0,4]].forEach(function(l){
+    var m=new T.Mesh(new T.BoxGeometry(l[3],l[4],l[5]),new T.MeshBasicMaterial({color:new T.Color(l[6]).multiplyScalar(l[7])}));
+    m.position.set(l[0],l[1],l[2]);es.add(m);
+  });
+  sc.environment=pm.fromScene(es,.03).texture;pm.dispose();
+}catch(e){console.log('env map skipped',e)}
+
+/* ---------- 3. RENDER QUALITY ---------- */
+ren.toneMappingExposure=EXPOSURE;
+ren.outputEncoding=T.sRGBEncoding;
+
+/* softer, richer lighting */
+var hemi=new T.HemisphereLight(0xcfe0ff,0x4a2c14,.38);sc.add(hemi);
+var rimL=new T.DirectionalLight(0xffc98a,.55);rimL.position.set(-3,6,-12);sc.add(rimL);   /* warm rim from behind */
+var rimR=new T.DirectionalLight(0x7fc4ff,.4);rimR.position.set(6,5,-10);sc.add(rimR);      /* cool rim */
+
+/* ---------- 4. MATERIAL POLISH (runs again for anything created later) ---------- */
+function polish(){
+  sc.traverse(function(o){
+    if(!o.isMesh)return;
+    var list=[].concat(o.material);
+    list.forEach(function(m){
+      if(!m)return;
+      if(m.map&&m.map.anisotropy!==maxAniso){m.map.anisotropy=maxAniso;m.map.needsUpdate=true}
+      if(!m.isMeshStandardMaterial||m.userData.pol)return;
+      m.userData.pol=1;
+      var isPlane=o.geometry.type==='PlaneGeometry',flat=isPlane&&Math.abs(o.rotation.x+Math.PI/2)<.01;
+      m.envMapIntensity=flat?1:ENV_STRENGTH;
+      /* stage floor (checker tiles) gets a glossy look */
+      if(flat&&o.geometry.parameters&&o.geometry.parameters.width===21){m.roughness=FLOOR_GLOSS;m.metalness=.25}
+      /* skin and cloth: soft, slightly warm */
+      else if(!isPlane){m.roughness=Math.min(m.roughness,.7)}
+    });
+  });
+}
+
+/* ---------- 5. GLOW around flames and lamps ---------- */
+function glowTex(){
+  var c=document.createElement('canvas');c.width=c.height=128;var x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,214,140,.95)');g.addColorStop(.25,'rgba(255,160,60,.45)');g.addColorStop(1,'rgba(255,120,20,0)');
+  x.fillStyle=g;x.fillRect(0,0,128,128);var t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t;
+}
+function addGlow(){
+  if(!GLOW)return;
+  var tex=glowTex(),mat=new T.SpriteMaterial({map:tex,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.75}),n=0;
+  function spr(parent,s,y){var sp=new T.Sprite(mat.clone());sp.scale.set(s,s,1);sp.position.y=y||0;sp.userData.gl=1;parent.add(sp);return sp}
+  (M3.TOR||[]).forEach(function(f){spr(f,5,0)});
+  sc.traverse(function(o){
+    if(o.isMesh&&o.material&&o.material.isMeshBasicMaterial&&o.geometry.parameters&&
+       o.geometry.parameters.height===.7&&o.material.color.getHex()===0xffd56a&&!o.userData.gl2){o.userData.gl2=1;spr(o,3.4,0);n++}
+  });
+}
+addGlow();
+
+/* flicker the glow with the flames */
+var flick=[];
+sc.traverse(function(o){if(o.isSprite&&o.userData.gl)flick.push(o)});
+(function loop(t){requestAnimationFrame(loop);
+  flick.forEach(function(s,i){s.material.opacity=.6+.18*Math.sin(t/110+i*2.1)+.07*Math.sin(t/37+i)});
+})(0);
+
+/* ---------- 6. keep everything upgraded as new characters / props appear ---------- */
+roundAll();polish();
+setInterval(function(){try{roundAll();polish()}catch(e){}},1500);
+})();
+</script>
 </body>
 </html>

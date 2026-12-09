@@ -8953,5 +8953,480 @@ window.mcChat=function(next){
   var o=window[n];if(typeof o==='function')window[n]=function(){stop();return o.apply(this,arguments)}});
 })();
 </script>
+  <!-- =====================================================================
+  FF LIVE FIXES v1
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the very last script. live.html needs no change.
+
+  1. Audience gift round: audience member answers, an assistant walks in and hands over a gift
+  2. Hands no longer poke through the desk
+  3. Lip-sync v2 (per-word timing, real audio level for mp3 voices)
+  4. Friend / guest speech: no more "wow wow wow", "yes yes", "OMG OMG"
+  5. Skeleton is bones only (spine + ribs, thin limbs)
+  6. Camera follows who is really speaking (no more guest shot while host talks)
+===================================================================== -->
+<script id="ff-live-fixes-v1">
+(function(){
+var M3=window.MC3D;
+if(!M3||!window.THREE||window.__ffLive1)return;window.__ffLive1=1;
+
+/* ---------- tuning knobs ---------- */
+var GIFT_CHANCE=0.35;   /* chance that a chit-chat break becomes the gift round (0 = never) */
+var LIP_LAG=80;         /* ms. If the mouth moves BEFORE the voice, raise it. If AFTER, lower it. */
+var DESK_GUARD=true;    /* keep hands out of the desk */
+var BONES=true;         /* skeleton = bones only */
+var CAM_FIX=true;       /* camera follows the real speaker */
+var BOTH_CHANCE=0.3;    /* chance of a two-person shot while one of them talks */
+
+var T=M3.T,sc=M3.sc,B=M3.B,M=M3.M,H=M3.H,G=M3.G,SKL=M3.SKL,AUD=M3.AUD||[];
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+var V=function(x,y,z){return new T.Vector3(x,y,z)};
+var bags={};
+function nr(k,arr){var b=bags[k];if(!b||!b.q.length){var q=arr.slice().sort(function(){return Math.random()-.5});if(b&&q.length>1&&q[q.length-1]===b.l)q.unshift(q.pop());b=bags[k]={q:q,l:null}}b.l=b.q.pop();return b.l}
+function F(s,x){return s.replace(/\{(\w+)\}/g,function(m,k){return k in x?x[k]:m})}
+function wrap(n,fn){var o=window[n];if(typeof o==='function')window[n]=function(){return fn.call(this,o,arguments)}}
+
+/* =====================================================
+   A. TEXT CLEAN-UP: no more "wow, wow, wow" / "yes, yes" / OMG OMG
+   ===================================================== */
+var KEEP=/^(ha|he|ho|hee|hmm|hm|la|na|oink|rattle|brains?)$/i;
+function dehype(t){
+  t=String(t==null?'':t);
+  for(var i=0;i<3;i++)t=t.replace(/\b([a-z']+(?:\s+[a-z']+){0,2})([\s,.!?]+)\1(?![a-z'])/gi,function(m,a){return KEEP.test(a.split(/\s+/)[0])?m:a});
+  var n=0;
+  t=t.replace(/\b(?:oh my goodness|oh my gosh|oh my|oh dear|oh no|oh wow|whoa|goodness)\b[,!.]*\s*/gi,function(m){return (n++)?'':m});
+  t=t.replace(/\s{2,}/g,' ').replace(/\s+([,.!?])/g,'$1').trim();
+  return t||' ';
+}
+var FRX={
+ excited:["Wait, really? {u} is on the show? That is fantastic! Okay, I am listening.","No way! I did not expect this at all. Go ahead, tell me what you need.","I love this show! Hold on, let me sit down. Okay, I am ready.","Seriously? Live on TV? That is so cool. Go ahead, I am all ears.","Well, that is a surprise! Happy to help. What is the question?","Is this real? Great! Okay, tell me, I am ready."],
+ nervous:["Now I am a little nervous. What if I get it wrong? Okay, I will try my best.","Live on air? My hands are shaking a bit. Please go ahead.","That is a lot of pressure, but I will do my best. Go on.","Okay, deep breath. Please be patient with me. I am listening.","I hope I know this one. Go ahead."],
+ confused:["Sorry, the Minecraft show? I was not expecting this call. Okay, go ahead.","Wait, let me understand. {u} needs my help right now? Okay, tell me the question.","That is unexpected. Hmm, okay, I am listening.","Hold on, I was in the middle of something. Okay, what is the question?","I am a bit lost, but I will do my best. Go ahead."]
+};
+var RXR=/is on the show|on TV|really happening|Minecraft show|lot of pressure|did not expect this call/i;
+var oAs=window.speakAs;
+if(typeof oAs==='function')window.speakAs=function(who,text,done){
+  try{
+    if(who==='friend'&&typeof text==='string'&&RXR.test(text)&&text.length<260&&!/[Oo]ption [A-D]/.test(text)){
+      var m=(window.__frMood&&FRX[window.__frMood])?window.__frMood:'excited';
+      text=F(nr('frx'+m,FRX[m]),{u:username});
+    }
+  }catch(e){}
+  return oAs.call(this,who,text,done);
+};
+
+/* =====================================================
+   B. LIP-SYNC v2
+   ===================================================== */
+var LS={host:null,guest:null},CPS={};
+try{CPS=JSON.parse(localStorage.getItem('ff_cps')||'{}')}catch(e){}
+var VOW={a:'A',e:'E',i:'E',y:'E',o:'O',u:'U'};
+function mkState(u,who){
+  var text=String(u.text||''),words=[],re=/\S+/g,m,key=(u.voice&&u.voice.name)||'def',rate=u.rate||1,tot=0;
+  while((m=re.exec(text))){
+    var w=m[0],low=w.toLowerCase().replace(/[^a-z0-9']/g,''),vs=low.match(/[aeiouy]+/g)||[],sh=[];
+    vs.forEach(function(v){sh.push(VOW[v.charAt(0)]||'E')});
+    if(/\d/.test(low)&&!sh.length)sh=['A','E'];
+    if(!sh.length)sh=['C'];
+    var pause=/[.!?]["')]*$/.test(w)?.38:/[,;:]["')]*$/.test(w)?.2:0,sp=.2*sh.length,all=sp+pause+.03;
+    words.push({idx:m.index,sh:sh,est:all/rate,speech:sp/all,first:low.charAt(0)});
+    tot+=all/rate;
+  }
+  var now=performance.now();
+  return {who:who,key:key,words:words,t0:now,k:CPS[key]||1,cur:0,curT:now+LIP_LAG,bnd:0,ended:0,endT:0,est:tot};
+}
+function track(u,who){
+  var st=null;
+  u.addEventListener('start',function(){st=mkState(u,who);LS[who]=st});
+  u.addEventListener('boundary',function(e){
+    if(!st||st.ended||e.name==='sentence')return;
+    var w=st.words,ci=e.charIndex||0,i=0,now=performance.now(),j;
+    for(j=0;j<w.length;j++){if(w[j].idx<=ci)i=j;else break}
+    if(st.bnd>0&&i>st.cur){
+      var est=0,el=(now-st.curT)/1000;
+      for(j=st.cur;j<i;j++)est+=w[j].est;
+      if(est>.05&&el>.04)st.k=Math.max(.5,Math.min(2.5,st.k*.8+(el/est)*.2));
+    }
+    st.cur=i;st.curT=now;st.bnd++;
+  });
+  var fin=function(){
+    if(!st||st.ended)return;
+    st.ended=1;st.endT=performance.now();
+    var real=(st.endT-st.t0)/1000;
+    if(real>.8&&st.est>.3){
+      var obs=Math.max(.5,Math.min(2.5,real/st.est));
+      CPS[st.key]=CPS[st.key]?CPS[st.key]*.7+obs*.3:obs;
+      try{localStorage.setItem('ff_cps',JSON.stringify(CPS))}catch(e){}
+    }
+  };
+  u.addEventListener('end',fin);u.addEventListener('error',fin);
+}
+function shapeAt(st,now){
+  if(now<st.curT)return 'X';
+  var w=st.words,last=w.length-1,cw,d;
+  if(last<0)return 'X';
+  for(;;){
+    cw=w[st.cur];d=cw.est*st.k*1000;
+    if(st.bnd===0&&now-st.curT>d&&st.cur<last){st.curT+=d;st.cur++;continue}
+    break;
+  }
+  var u=(now-st.curT)/d;
+  if(u>1||u>cw.speech)return 'X';
+  var uu=u/cw.speech,n=cw.sh.length,pos=uu*n,i=Math.min(n-1,pos|0),fr=pos-i;
+  if(fr>.8)return 'C';
+  if(fr<.12&&i===0&&/[mbp]/.test(cw.first))return 'M';
+  return cw.sh[i];
+}
+/* mp3 voices (farewells, break ads): real loudness */
+var MP={on:0,cur:null},NAud=window.Audio;
+window.Audio=function(src){
+  var a=new NAud(src);
+  try{if(/voice\/|break-ad/i.test(String(src||''))&&/^https?:/i.test(location.protocol))hookAudio(a)}catch(e){}
+  return a;
+};
+window.Audio.prototype=NAud.prototype;
+function hookAudio(a){
+  a.addEventListener('playing',function(){
+    try{
+      if(!a.__ffAn){
+        var ac=audioCtx;if(ac.state==='suspended')ac.resume();
+        var s=ac.createMediaElementSource(a),an=ac.createAnalyser();an.fftSize=512;
+        s.connect(an);an.connect(ac.destination);a.__ffAn={an:an,buf:new Uint8Array(an.fftSize)};
+      }
+      MP.cur=a;MP.on=1;
+    }catch(e){}
+  });
+  ['ended','pause','error','emptied'].forEach(function(e){a.addEventListener(e,function(){if(MP.cur===a)MP.on=0})});
+}
+function ampShape(){
+  var o=MP.cur&&MP.cur.__ffAn;if(!o)return null;
+  o.an.getByteTimeDomainData(o.buf);
+  var s=0,i,v;for(i=0;i<o.buf.length;i++){v=(o.buf[i]-128)/128;s+=v*v}
+  var r=Math.sqrt(s/o.buf.length);
+  return r<.02?'X':r<.06?'C':r<.12?'E':r<.2?'O':'A';
+}
+var oCancel=speechSynthesis.cancel;
+speechSynthesis.cancel=function(){
+  var now=performance.now();
+  ['host','guest'].forEach(function(w){var s=LS[w];if(s&&!s.ended){s.ended=1;s.endT=now}});
+  return oCancel.apply(speechSynthesis,arguments);
+};
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){
+  var who=window.__lipWho||'host';
+  try{
+    var t=String(u.text||'').replace(/\boh,?\s+wow\b/gi,'Oh my').replace(/\bwow\b/gi,'whoa');
+    if(who!=='host')t=dehype(t);
+    u.text=t;
+  }catch(e){}
+  if((who==='host'||who==='guest')&&window.__mcLip)track(u,who);
+  return oSp.call(speechSynthesis,u);
+};
+function lipFrame(){
+  if(!window.__mcLip)return;
+  var now=performance.now();
+  [['host',H],['guest',G]].forEach(function(p){
+    var st=LS[p[0]],Pp=p[1],key=null;
+    if(st&&!st.ended)key=shapeAt(st,now);
+    else if(st&&st.ended&&now-st.endT<500)key='X';
+    else if(p[0]==='host'&&MP.on)key=ampShape();
+    if(key){
+      var L=Pp.line;
+      if(!L||!L.__ff)L=Pp.line={__ff:1,frames:[[0,key]],marks:[],len:1e12,k:1,t0:0,begin:0};
+      L.frames[0][1]=key;
+    }else if(Pp.line&&Pp.line.__ff)Pp.line=null;
+  });
+}
+
+/* =====================================================
+   C. HANDS OUT OF THE DESK
+   ===================================================== */
+var tip=V(0,0,0);
+function inDesk(p){return p.y<1.72&&Math.abs(p.x)<7.8&&p.z>-3.0&&p.z<-.6}
+function deskGuard(){
+  if(M3.busy)return;
+  [H,G].forEach(function(Pp){
+    if(!Pp.g.visible)return;
+    [Pp.al,Pp.ar].forEach(function(a){
+      if(!a)return;
+      for(var i=0;i<12;i++){
+        a.updateMatrixWorld(true);tip.set(0,-1.3,0);a.localToWorld(tip);
+        if(!inDesk(tip))break;
+        a.rotation.x=a.rotation.x<0?Math.min(0,a.rotation.x+.12):a.rotation.x-.12;
+      }
+    });
+  });
+}
+
+/* =====================================================
+   D. SKELETON = BONES ONLY
+   ===================================================== */
+function boneSkeleton(){
+  var g=SKL.g;if(g.userData.bones)return;g.userData.bones=1;
+  var bone=M('#e9e5d6',10),ch=g.children;
+  ch[1].visible=false;                                   /* solid torso off */
+  B(.1,1.25,.1,bone,0,1.15,-.02,g);                      /* spine */
+  [.5,.58,.56,.5,.4].forEach(function(w,k){
+    var y=.78+k*.2;
+    B(w,.07,.08,bone,0,y,.15,g);B(w*.8,.07,.06,bone,0,y,-.15,g);
+    B(.07,.07,.3,bone,-w/2,y,0,g);B(.07,.07,.3,bone,w/2,y,0,g);
+  });
+  B(.7,.07,.1,bone,0,1.72,.05,g);                        /* collar bone */
+  B(.46,.14,.26,bone,0,.98,0,g);                         /* pelvis */
+  ch[2].scale.set(.62,1,.62);ch[3].scale.set(.62,1,.62);
+  ch[2].material=bone;ch[3].material=bone;
+  [SKL.al,SKL.ar].forEach(function(a){var c=a.children[0];if(c){c.scale.set(.55,1,.55);c.material=bone}});
+}
+
+/* =====================================================
+   E. CAMERA FOLLOWS THE REAL SPEAKER
+   ===================================================== */
+var hLast=-1e9,gLast=-1e9,hPick=null,gPick=null,wasH=false,wasG=false,mine=null;
+function camFix(now){
+  if(!CAM_FIX||M3.busy)return;
+  if(H.talking)hLast=now;if(G.talking)gLast=now;
+  var hOn=now-hLast<700,gOn=now-gLast<700,f=window.mcCamForce;
+  if(hOn&&!wasH)hPick=Math.random()<BOTH_CHANCE?'b':null;
+  if(gOn&&!wasG)gPick=Math.random()<BOTH_CHANCE*.7?'b':null;
+  wasH=hOn;wasG=gOn;
+  if(hOn&&!gOn){
+    if(f==='g'||(mine&&f===mine))f=null;
+    mine=null;if(!f&&hPick)f=mine=hPick;
+  }else if(gOn&&!hOn){
+    if(f==='h'||(mine&&f===mine))f=null;
+    mine=null;if(!f&&gPick)f=mine=gPick;
+  }else if(!hOn&&!gOn&&mine){
+    if(f===mine)f=null;mine=null;
+  }
+  if(f!==window.mcCamForce)window.mcCamForce=f;
+}
+
+/* =====================================================
+   F. AUDIENCE GIFT ROUND
+   ===================================================== */
+var NM_M="Omar,Ahmed,Liam,Noah,Carlos,Ravi,Yusuf,Ethan,Mateo,Kenji,Hassan,Leo,Daniel,Tariq,Jack,Arjun,Khalid,Oliver,Marco,Samir".split(',');
+var NM_F="Fatima,Sara,Emma,Mia,Aisha,Lina,Sofia,Priya,Yuki,Noor,Chloe,Zara,Maria,Hana,Layla,Amira,Nadia,Ella,Ines,Reem".split(',');
+function idxOf(a){return AUD.indexOf(a)}
+function gOf(a){return idxOf(a)%2?'f':'m'}
+function nameOf(a){return (gOf(a)==='f'?NM_F:NM_M)[(idxOf(a)>>1)%20]}
+var FE=/Zira|Samantha|Aria|Jenny|Susan|Hazel|Female|Karen|Victoria|Moira|Fiona|Libby|Sonia|Michelle|Emma|Heera|Eva|Catherine|Natasha|Linda|Allison|Ava|Joanna|Salli|Kimberly|Nicole|Tessa|Veena|Amy|Olivia|Kendra|Ivy/i,
+    MA=/David|Mark|Guy|Ryan|Daniel|George|James|Aaron|Davis|Male|Thomas|Ethan|Roger|Fred|Rishi|Brian|Alex|Tom|Matthew|Joey|Justin|Kevin|Arthur|Oliver|Liam|William|Christopher|Eric|Jason|Tony|Ravi|Prabhat/i;
+function audVoice(a){
+  var vs=speechSynthesis.getVoices().filter(function(v){return /^en/i.test(v.lang)});if(!vs.length)return null;
+  var host=null;try{host=getVoice()}catch(e){}
+  var f=gOf(a)==='f',pool=vs.filter(function(v){return f?FE.test(v.name):(MA.test(v.name)&&!FE.test(v.name))}).filter(function(v){return !host||v.name!==host.name});
+  if(!pool.length)pool=vs.filter(function(v){return !host||v.name!==host.name});
+  if(!pool.length)pool=vs;
+  return pool[idxOf(a)%pool.length];
+}
+function mat(c){return M(c,12)}
+function sword(blade){return function(g){B(.09,.34,.09,mat('#7a4a1a'),0,0,0,g);B(.34,.07,.1,mat('#444444'),0,.2,0,g);B(.11,.6,.05,mat(blade),0,.55,0,g);B(.07,.1,.04,mat(blade),0,.9,0,g)}}
+function apple(c){return function(g){B(.3,.28,.3,mat(c),0,0,0,g);B(.05,.1,.05,mat('#5a3a1a'),0,.19,0,g);B(.14,.05,.08,mat('#3a9a3a'),.08,.22,0,g)}}
+function gem(c){return function(g){var m=B(.34,.34,.34,mat(c),0,0,0,g);m.rotation.set(.6,.6,0)}}
+var GIFTS=[
+ ['a diamond sword',sword('#4de8f0')],
+ ['an iron sword',sword('#d8d8d8')],
+ ['a juicy red apple',apple('#d62828')],
+ ['a golden carrot',function(g){var c=B(.14,.42,.14,mat('#e8a800'),0,0,0,g);c.rotation.z=.5;B(.18,.08,.1,mat('#3a9a3a'),.1,.24,0,g)}],
+ ['a shiny diamond',gem('#4de8f0')],
+ ['a green emerald',gem('#2adf6a')],
+ ['a slice of cake',function(g){B(.46,.2,.46,mat('#7a4a1a'),0,0,0,g);B(.46,.1,.46,mat('#f2f2f2'),0,.15,0,g);B(.1,.1,.1,mat('#d62828'),0,.25,0,g)}],
+ ['a fresh loaf of bread',function(g){B(.5,.2,.28,mat('#c8903a'),0,0,0,g)}],
+ ['a diamond pickaxe',function(g){B(.08,.7,.08,mat('#7a4a1a'),0,0,0,g);B(.6,.1,.1,mat('#4de8f0'),0,.38,0,g)}],
+ ['a golden apple',apple('#ffc933')]
+];
+var BIG=[0,1,4,5,8,9],SMALL=[2,3,6,7];
+var QA=("Which mob explodes when it gets close to you?|Creeper|Zombie|Skeleton|Spider\nWhat do you get when you shear a sheep?|Wool|Leather|Feather|String\nWhich block do you need to sleep through the night?|Bed|Chest|Furnace|Anvil\nWhat do chickens drop?|Feathers|Wool|Bones|Gunpowder\nWhich tool is best for chopping trees?|Axe|Shovel|Hoe|Shears\nWhat colour are an Enderman's eyes?|Purple|Blue|Green|Red\nWhich animal can you tame with bones?|Wolf|Cat|Horse|Parrot\nWhich dimension does the Ender Dragon live in?|The End|The Nether|The Overworld|The Aether\nWhat do you use to light a Nether portal?|Flint and Steel|A torch|A bucket|A pickaxe\nHow many hearts does a player start with?|Ten|Five|Twenty|Three\nWhat do bees make?|Honey|Milk|Sugar|Slime\nWhat do you get from smelting sand?|Glass|Stone|Clay|Brick\nWhich mob drops gunpowder?|Creeper|Cow|Pig|Squid\nWhat do villagers trade for?|Emeralds|Rubies|Sapphires|Opals\nWhich material makes the strongest normal tools?|Diamond|Gold|Stone|Wood\nWhat do you need to craft a bow?|String|Wool|Leather|Paper").split('\n').map(function(l){return l.split('|')});
+var QI=["Audience, I have a quick question for you, and there is a gift for the right answer!","Let us play a little game with the audience. Answer correctly, and you win a prize!","Time for an audience challenge! A correct answer wins a surprise gift!","Audience, wake up your brains! There is a present for the smartest one!"];
+var QH=["Hands up if you know the answer!","Who knows it? Show me your hands!","Hands up, please! Do not be shy!"];
+var QP=["You, in the {row}! Tell us your name!","I see a very sure hand in the {row}! Yes, you, what is your name?","You look ready, in the {row}! Please tell us your name."];
+var QAN=["I think it is {a}!","It is {a}, I am sure!","Easy! It is {a}!","Hmm, I will say {a}!"];
+var OKH=["Correct! Brilliant answer, {n}!","Yes! That is exactly right, {n}!","Spot on, {n}! The audience is clever tonight!"];
+var NOH=["So close, {n}! The answer is {c}. But you were brave, so you still get a small gift!","Not this time! It is {c}. But I like your courage, {n}, so here is a little prize anyway!"];
+var CALL=["Assistant, please bring {n} a gift!","Our lovely assistant will bring your prize right now!","Assistant, a gift for {n}, please!"];
+var HERE=["Here comes {g} for {n}!","{n} wins {g}! Give it a big hand!","Delivered with love, {g}, for {n}!"];
+var THX=["Thank you so much! I love it!","Oh, thank you! I cannot believe it!","This is the best day ever! Thank you!","I will keep it forever! Thank you!"];
+var GR=["Congratulations! That looks great.","Lucky you! Maybe I should have answered that one too.","That is so generous. Thank you, assistant!"];
+var OUT=["Thank you, audience! Back to the game.","That was fun! Now, back to our contestant.","Great energy, everyone! Back to the show."];
+
+/* camera for the round */
+var cs={on:0,k:0,p:V(0,0,0),l:V(0,0,0),f:60,cp:V(0,0,0),cl:V(0,0,0),cf:48,snap:0},dir=V(0,0,0),lk=V(0,0,0);
+function ss(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
+function camTo(p,l,f){if(cs.k<.05||!cs.on)cs.snap=1;cs.on=1;cs.p.copy(p);cs.l.copy(l);cs.f=f}
+function camOff(){cs.on=0}
+var camWide=function(){camTo(V(0,3.5,-2.6),V(0,1.9,4.5),78)};
+var camSide=function(sd){camTo(V(sd*2.4,3.1,-2.4),V(sd*7.4,2.0,4.3),52)};
+var camMem=function(a){var p=a.g.position;camTo(V(p.x*.4,2.9,-1.6),V(p.x,a.y+1.95,p.z),30)};
+function camFrame(){
+  if(M3.busy&&cs.on)cs.on=0;
+  cs.k+=((cs.on?1:0)-cs.k)*.085;
+  if(cs.k>.004){
+    if(cs.snap){cs.cp.copy(cs.p);cs.cl.copy(cs.l);cs.cf=cs.f;cs.snap=0}
+    cs.cp.lerp(cs.p,.09);cs.cl.lerp(cs.l,.09);cs.cf+=(cs.f-cs.cf)*.09;
+    var e=ss(cs.k),cam=M3.cam;cam.getWorldDirection(dir);lk.copy(cam.position).addScaledVector(dir,10);
+    cam.position.lerp(cs.cp,e);lk.lerp(cs.cl,e);cam.lookAt(lk);
+    var nf=cam.fov+(cs.cf-cam.fov)*e;if(Math.abs(nf-cam.fov)>.02){cam.fov=nf;cam.updateProjectionMatrix()}
+  }
+}
+
+var AS=null,talkA=null,raised=[],recv=null,heldItem=null;
+function assistant(){
+  if(AS)return AS;
+  AS=M3.person({skin:'#d9a47f',body:'#2f9e44',legs:'#2b2b3a',fd:function(r,m){r(1,3,2,1,'#fff');r(5,3,2,1,'#fff');r(2,3,1,1,'#2a8a4a');r(5,3,1,1,'#2a8a4a');r(2,6,4,[1,2,2][m],'#4a2a1e')}});
+  B(.96,.2,.96,M('#c4281a',10),0,.5,0,AS.head);B(.96,.07,.45,M('#c4281a',10),0,.4,.52,AS.head);
+  B(.74,.12,.54,M('#ffd23f',10),0,.75,0,AS.g);
+  AS.g.scale.setScalar(1.12);AS.g.visible=false;
+  return AS;
+}
+function speakAud(a,text,done){
+  var seq=++speechSeq;try{speechSynthesis.cancel()}catch(e){}try{hostStop()}catch(e){}
+  var fin=false,wd=0;
+  var end=function(){if(fin)return;fin=true;clearTimeout(wd);if(talkA===a){talkA=null;var h=a.g.children[0];if(h)h.position.y=1.6}if(seq===speechSeq&&done)done()};
+  talkA=a;var off=false;try{off=muted}catch(e){}
+  wd=setTimeout(end,text.length*140+4500);
+  if(off||!window.speechSynthesis){clearTimeout(wd);wd=setTimeout(end,Math.min(4000,text.length*60));return}
+  var u=new SpeechSynthesisUtterance(text),v=audVoice(a);if(v){u.voice=v;u.lang=v.lang}
+  u.pitch=gOf(a)==='f'?1.15:.9;u.rate=Math.min(1.4,(typeof voiceRate==='number'?voiceRate:1));
+  u.onend=end;u.onerror=end;
+  window.__lipWho='aud';try{speechSynthesis.speak(u)}finally{window.__lipWho=null}
+}
+function walk(Pp,pts,speed,cb){
+  var segs=[],L=0,i;
+  for(i=1;i<pts.length;i++){var d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][2]-pts[i-1][2])+Math.abs(pts[i][1]-pts[i-1][1]);segs.push(d);L+=d}
+  if(L<.01){if(cb)cb();return}
+  M3.tween(L/speed*1000,function(u){
+    var s=u*L,k=0;while(k<segs.length-1&&s>segs[k]){s-=segs[k];k++}
+    var f=segs[k]?Math.min(1,s/segs[k]):1,a=pts[k],b=pts[k+1],g=Pp.g,sw=Math.sin(u*L*2.4)*.7,ch=g.children;
+    g.position.set(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f+Math.abs(sw)*.1,a[2]+(b[2]-a[2])*f);
+    var dx=b[0]-a[0],dz=b[2]-a[2];if(Math.abs(dx)+Math.abs(dz)>.01)g.rotation.y=Math.atan2(dx,dz);
+    ch[2].rotation.x=sw;ch[3].rotation.x=-sw;Pp.al.rotation.x=-sw*.8;
+  },cb);
+}
+function mkItem(i){var g=new T.Group();GIFTS[i][1](g);return g}
+function candidates(){return AUD.filter(function(a){return a.arms&&a.arms.length===2&&Math.abs(Math.abs(a.g.position.x)-4.7)<.1&&a.y<1.7})}
+function raiseList(list){raised=list.map(function(a){return{a:a,j:Math.random()<.7?1:0,ph:Math.random()*6}})}
+
+/* step runner */
+var tok=0,segOn=false;
+function stopSeg(){
+  tok++;segOn=false;raised=[];camOff();talkA=null;
+  if(recv&&recv.item&&recv.item.parent)recv.item.parent.remove(recv.item);recv=null;
+  if(heldItem&&heldItem.parent)heldItem.parent.remove(heldItem);heldItem=null;
+  if(AS)AS.g.visible=false;
+  var b=$('ff-skipgift');if(b)b.remove();
+}
+function runSteps(steps,next){
+  var t=++tok;segOn=true;
+  var b=document.createElement('button');b.id='ff-skipgift';b.textContent='SKIP AUDIENCE \u25B6';
+  b.style.cssText="position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:12px 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#ffd56a,#fb8500)";
+  b.onclick=function(){if(t!==tok)return;try{stopSpeech()}catch(e){}stopSeg();next()};document.body.appendChild(b);
+  var i=0;
+  (function nx(){
+    if(t!==tok)return;
+    if(i>=steps.length){stopSeg();return next()}
+    var s=steps[i++];
+    if(s.f)try{s.f()}catch(e){}
+    if(s.run){s.run(function(){if(t===tok)setTimeout(nx,s.d||150)});return}
+    if(!s.t)return setTimeout(nx,s.d||600);
+    var go=function(){setTimeout(nx,s.d||200)};
+    if(s.w==='a')speakAud(s.m,s.t,go);
+    else if(s.w==='g')speakAs('guest',s.t,go);
+    else speakTextHuman(s.t,null,go);
+  })();
+}
+function giftSeg(){
+  var c=candidates();if(!c.length)return null;
+  var tgt=P(c),sd=Math.sign(tgt.g.position.x),q=P(QA),ok=Math.random()<.78,ans=ok?q[1]:P(q.slice(2)),n=nameOf(tgt),gi=ok?P(BIG):P(SMALL);
+  var tz=tgt.g.position.z,ty=tgt.y,row=['front row','second row','third row','back row'][Math.max(0,Math.min(3,Math.round(ty/.55)))];
+  var others=AUD.filter(function(a){return a!==tgt&&a.arms&&a.arms.length===2&&Math.sign(a.g.position.x)===sd}).sort(function(){return Math.random()-.5}).slice(0,4);
+  var x={n:n,c:q[1],g:GIFTS[gi][0],a:ans,row:row},A=assistant();
+  return [
+   {w:'h',t:nr('gQI',QI),f:camWide},
+   {w:'h',t:'Here is the question. '+q[0]+' Is it '+(function(){var o=q.slice(1).sort(function(){return Math.random()-.5});return o.slice(0,-1).join(', ')+', or '+o[o.length-1]})()+'?'},
+   {w:'h',t:nr('gQH',QH),f:function(){camSide(sd);raiseList(others.concat([tgt]))}},
+   {d:1300},
+   {w:'h',t:F(nr('gQP',QP),x),f:function(){raiseList([tgt]);camMem(tgt)}},
+   {w:'a',m:tgt,t:'Hi, I am '+n+'!'},
+   {w:'a',m:tgt,t:F(nr('gQAN',QAN),x)},
+   {w:'h',t:F(ok?nr('gOK',OKH):nr('gNO',NOH),x),f:function(){raised=[];if(ok)try{playApplause()}catch(e){}}},
+   {w:'h',t:F(nr('gCALL',CALL),x),f:camWide},
+   {run:function(cb){
+      heldItem=mkItem(gi);A.ar.add(heldItem);heldItem.position.set(0,-1.2,.12);heldItem.rotation.x=1.2;
+      A.g.visible=true;A.g.position.set(0,0,9.5);A.g.rotation.y=Math.PI;A.ar.rotation.x=-1.0;
+      camWide();
+      walk(A,[[0,0,9.5],[sd*1.2,0,tz],[sd*3.55,ty,tz]],3.6,function(){
+        A.g.rotation.y=sd*Math.PI/2;A.ch=A.g.children;A.g.children[2].rotation.x=0;A.g.children[3].rotation.x=0;A.al.rotation.x=-.3;A.ar.rotation.x=-1.5;
+        camTo(V(sd*.9,ty+2.8,tz-3.4),V(sd*4.1,ty+1.7,tz),40);cb();
+      });
+   }},
+   {w:'h',t:F(nr('gHERE',HERE),x)},
+   {run:function(cb){
+      var it=heldItem;heldItem=null;A.g.updateMatrixWorld(true);sc.attach(it);
+      var p0=it.position.clone();recv={a:tgt,item:it,done:0};it.rotation.set(0,0,0);
+      try{M3.tone(880,1760,.25,'triangle',.08)}catch(e){}
+      M3.tween(750,function(u){var e=u*u*(3-2*u),tp=tgt.g.position;
+        it.position.set(p0.x+(tp.x-p0.x)*e,p0.y+(tgt.y+2.9-p0.y)*e+Math.sin(e*Math.PI)*.4,p0.z+(tp.z-p0.z)*e);it.rotation.y=e*6;
+      },function(){
+        recv.done=1;
+        try{M3.burstAt(V(tgt.g.position.x,tgt.y+2.9,tgt.g.position.z),[0xffd23a,0xffffff,0x4ad8ff],28,2.6,.12,.9,0);playApplause()}catch(e){}
+        setTimeout(cb,300);
+      });
+      camMem(tgt);
+   }},
+   {w:'a',m:tgt,t:nr('gTHX',THX)},
+   {run:function(cb){
+      camWide();
+      walk(A,[[sd*3.55,ty,tz],[sd*1.2,0,tz],[0,0,9.5]],3.8,function(){A.g.visible=false;cb()});
+   }},
+   Math.random()<.5?{w:'g',t:nr('gGR',GR)}:{d:200},
+   {w:'h',t:nr('gOUT',OUT),f:function(){raised=[];if(recv&&recv.item&&recv.item.parent)recv.item.parent.remove(recv.item);recv=null;camOff()}}
+  ];
+}
+function giftFrame(n,now){
+  var t=n/1000;
+  raised.forEach(function(r){
+    var m=r.a.arms[r.j];if(!m)return;
+    m.rotation.x+=(-3.05-m.rotation.x)*.3;m.rotation.z=(r.j?1:-1)*(.1+Math.sin(t*8+r.ph)*.2);
+    r.a.g.position.y+=Math.abs(Math.sin(t*5+r.ph))*.07;
+  });
+  if(recv){
+    var a=recv.a;
+    a.arms.forEach(function(m,j){m.rotation.x+=(-3.05-m.rotation.x)*.3;m.rotation.z=(j?1:-1)*(.15+Math.sin(t*9)*.25)});
+    a.g.position.y+=Math.abs(Math.sin(t*6))*.12;
+    if(recv.item&&recv.done){recv.item.position.set(a.g.position.x,a.y+2.9+Math.sin(t*3)*.07,a.g.position.z);recv.item.rotation.y=t*2}
+  }
+  if(talkA){
+    var h=talkA.g.children[0];if(h)h.position.y=1.6+Math.abs(Math.sin(t*14))*.06;
+    if(talkA._f)talkA._f.wh=now+300;
+  }
+  camFrame();
+}
+
+var oChat=window.mcChat;
+window.mcChat=function(next){
+  if(AUD.length&&!M3.busy&&localStorage.getItem('mc_nochat')!=='1'&&Math.random()<GIFT_CHANCE){
+    var st=null;try{st=giftSeg()}catch(e){st=null;stopSeg()}
+    if(st){runSteps(st,next);return}
+  }
+  return oChat?oChat.apply(this,arguments):(next&&next());
+};
+['walkAway','toMenu','resetGameState','levelUp','beginGame','loadNextQuestion'].forEach(function(n){wrap(n,function(o,a){stopSeg();return o.apply(this,a)})});
+
+/* =====================================================
+   MAIN LOOP HOOK
+   ===================================================== */
+if(BONES){try{boneSkeleton()}catch(e){}}
+var prevPost=window.mcPost;
+window.mcPost=function(n){
+  if(prevPost)prevPost(n);
+  var now=performance.now();
+  try{if(DESK_GUARD)deskGuard()}catch(e){}
+  try{lipFrame()}catch(e){}
+  try{camFix(now)}catch(e){}
+  try{giftFrame(n,now)}catch(e){}
+};
+})();
+</script>
 </body>
 </html>

@@ -7999,5 +7999,81 @@ if(typeof oChat==='function')window.mcChat=function(next){
 });
 })();
 </script>
+  <style id="mc-hidevol">#mc-vol{display:none!important}</style>
+
+<script id="mc-chars-real">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcCharsReal)return;window.__mcCharsReal=1;
+var T=M3.T,B=M3.B,M=M3.M,H=M3.H,G=M3.G;
+function std(c,r,m){return new T.MeshStandardMaterial({color:c,roughness:r,metalness:m||0})}
+
+/* ---------- 1. HOST FACE (same eye positions, so blinking + lip-sync keep working) ---------- */
+H.o.fd=function(r,m){
+  var p=function(x,y,w,h,k){r(x/8,y/8,w/8,h/8,k)},hair='#2a190c',i,k;
+  p(0,0,64,6,'rgba(0,0,0,.06)');                                   /* forehead shade */
+  [8,40].forEach(function(x,i){
+    p(x,24,16,1,'#7a5440');                                        /* upper lid */
+    p(x,25,16,6,'#f3efe8');                                        /* white of eye */
+    p(x+5,25,6,6,'#4f6f3c');                                       /* iris */
+    p(x+7,26,2,4,'#0a0a0a');                                       /* pupil */
+    p(x+7,26,1,1,'#ffffff');                                       /* light reflection */
+    p(i?x:x+15,27,1,3,'#d99a8c');                                  /* inner corner */
+    p(x,31,16,1,'rgba(90,50,40,.35)');                             /* lower lid */
+    p(x+1,32,14,2,'rgba(120,70,60,.14)');                          /* under-eye shadow */
+    if(!i){p(x,19,6,3,hair);p(x+6,18,10,3,hair)}                   /* eyebrows, angled */
+    else{p(x,18,10,3,hair);p(x+10,19,6,3,hair)}
+  });
+  p(10,38,10,5,'rgba(215,110,100,.16)');p(44,38,10,5,'rgba(215,110,100,.16)');   /* cheeks */
+  p(29,29,6,12,'rgba(0,0,0,.07)');p(31,28,2,10,'rgba(255,230,210,.18)');         /* nose */
+  p(27,40,10,2,'rgba(90,50,35,.28)');p(29,41,2,1,'#5a2e22');p(33,41,2,1,'#5a2e22');
+  for(k=0;k<90;k++)p(10+((k*37)%44),46+((k*23)%16),1,1,'rgba(35,22,16,.22)');    /* light stubble */
+  p(0,60,64,4,'rgba(0,0,0,.1)');                                                  /* jaw shadow */
+};
+H.face(0);
+
+/* ---------- 2. HOST BODY DETAILS ---------- */
+var skin=M('#c08d6b',12),skinD=M('#a8755a',8),white=M('#f4f4f4',6),hairM=std('#3a2412',.32,.05),gold=std(0xd4af37,.3,.9),steel=std(0x888890,.25,.8);
+[-1,1].forEach(function(s){
+  B(.1,.26,.16,skin,s*.5,-.02,.02,H.head);                         /* ears */
+  B(.04,.14,.08,skinD,s*.55,-.02,.02,H.head);
+  var c=B(.26,.16,.1,white,s*.15,1.8,.27,H.g);c.rotation.z=-s*.5;  /* collar wings */
+});
+B(.42,.2,.36,skin,0,1.86,.02,H.g);                                 /* neck */
+var ps=B(.13,.1,.03,white,-.24,1.5,.3,H.g);ps.rotation.z=.4;       /* pocket square */
+B(.05,.05,.03,gold,.2,1.56,.31,H.g);                               /* lapel pin */
+B(.9,.04,.3,hairM,.1,.575,.3,H.head);B(.5,.04,.7,hairM,-.1,.575,-.05,H.head);   /* hair shine */
+[H.al,H.ar].forEach(function(a,i){
+  for(var k=0;k<4;k++)B(.07,.2,.09,skin,-.135+k*.09,-1.22,.04,a);  /* fingers */
+  B(.08,.15,.08,skin,(i?-1:1)*.2,-1.12,.06,a);                     /* thumb */
+});
+B(.4,.06,.4,steel,0,-.95,0,H.al);B(.18,.03,.12,std(0x101820,.2,.5),0,-.95,.21,H.al);   /* wristwatch */
+
+/* ---------- 3. GUEST: ears + fingers on human-style characters ---------- */
+var gx=[];
+function dressGuest(){
+  gx.forEach(function(o){if(o.parent)o.parent.remove(o)});gx=[];
+  var k=window.__mcMob||'zombie',human=['steve','zombie','knight','crystal','pilot','ranger','witch'];
+  if(human.indexOf(k)<0)return;
+  var sk=M(G.o.skin,12),sd=M(G.o.skin,18);
+  [-1,1].forEach(function(s){gx.push(B(.1,.26,.16,sk,s*.5,-.02,.02,G.head))});
+  if(G.al&&G.al.visible)[G.al,G.ar].forEach(function(a,i){
+    for(var j=0;j<4;j++)gx.push(B(.07,.2,.09,sk,-.135+j*.09,-1.12,.04,a));
+    gx.push(B(.08,.15,.08,sd,(i?-1:1)*.2,-1.04,.06,a));
+  });
+}
+var oSet=window.mcSetMob;
+if(typeof oSet==='function')window.mcSetMob=function(){var r=oSet.apply(this,arguments);try{dressGuest()}catch(e){}return r};
+try{dressGuest()}catch(e){}
+
+/* ---------- 4. BREATHING ---------- */
+var prev=window.mcPost;
+window.mcPost=function(n){
+  if(prev)prev(n);
+  var t=n/1000;
+  [H,G].forEach(function(P,i){var b=P.g.children[1];if(b){var v=Math.sin(t*1.6+i);b.scale.set(1,1+v*.012,1+v*.02)}});
+};
+})();
+</script>
 </body>
 </html>

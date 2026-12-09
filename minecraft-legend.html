@@ -7714,5 +7714,167 @@ addEventListener('keydown',function(e){
 });
 })();
 </script>
+  <style id="mc-polish-css">
+#mc-vol{position:fixed;left:10px;bottom:10px;z-index:130;display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,.72);border:2px solid #000;box-shadow:inset 0 0 0 2px #6b6b6b;padding:6px 8px;
+  font:10px 'Press Start 2P',monospace;color:#fff;opacity:.55;transition:opacity .2s}
+#mc-vol:hover{opacity:1}
+#mc-vol button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer;padding:0 2px}
+#mc-vol input{width:80px;accent-color:#ffb703}
+body[data-view="view-game"] #mc-vol{bottom:calc(clamp(32px,4.8vh,50px) + 16px)}
+#mc-prize{position:absolute;left:50%;top:34%;transform:translate(-50%,0);z-index:35;pointer-events:none;
+  font:clamp(22px,6vh,60px) 'Press Start 2P',monospace;color:#7cfc9a;-webkit-text-stroke:2px #05290f;
+  text-shadow:0 4px #0f6b3a,0 10px 18px #000;white-space:nowrap;animation:mcPrize 2s ease-out forwards}
+@keyframes mcPrize{0%{opacity:0;transform:translate(-50%,20px) scale(.5)}
+  15%{opacity:1;transform:translate(-50%,0) scale(1.15)}
+  70%{opacity:1;transform:translate(-50%,-30px) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-80px) scale(1)}}
+@keyframes mcQLow{from{box-shadow:0 0 15px rgba(0,180,216,.3)}to{box-shadow:0 0 28px rgba(255,60,60,.9),inset 0 0 18px rgba(255,60,60,.35)}}
+#view-game.mc-lowtime .question-box{border-color:#ff4d5a!important;animation:mcQLow .45s infinite alternate}
+</style>
+
+<script id="mc-polish-js">
+(function(){
+if(window.__mcPolish)return;window.__mcPolish=1;
+var $=function(i){return document.getElementById(i)};
+var M3=window.MC3D;
+
+/* ---------- tuning knobs ---------- */
+var AUTO_QUALITY=true;   /* adapt resolution / shadows to the frame rate */
+var MIN_RATIO=1;         /* lowest pixel ratio the governor may use */
+var MAX_RATIO=2;         /* highest pixel ratio the governor may use */
+var LOW_FPS=30, HIGH_FPS=56;
+var KEYS=true;           /* keyboard shortcuts */
+
+/* =====================================================
+   1. AUTO QUALITY GOVERNOR
+   ===================================================== */
+if(AUTO_QUALITY&&M3&&M3.ren){
+  var ren=M3.ren,sc=M3.sc,frames=0,t0=performance.now(),good=0,shadowLow=false;
+  var ratio=ren.getPixelRatio();
+  function applyRatio(r){
+    ratio=Math.max(MIN_RATIO,Math.min(MAX_RATIO,r));
+    ren.setPixelRatio(ratio);
+    var cv=ren.domElement;
+    if(cv.clientWidth)ren.setSize(cv.clientWidth,cv.clientHeight,false);
+  }
+  function shadowSize(n){
+    sc.children.forEach(function(l){
+      if(l.isDirectionalLight&&l.castShadow&&l.shadow.mapSize.x!==n){
+        l.shadow.mapSize.set(n,n);
+        if(l.shadow.map){l.shadow.map.dispose();l.shadow.map=null}
+      }
+    });
+  }
+  (function loop(now){
+    requestAnimationFrame(loop);
+    if(document.hidden){t0=now;frames=0;return}
+    frames++;
+    if(now-t0<2500)return;
+    var fps=frames*1000/(now-t0);frames=0;t0=now;
+    var live=$('view-game')&&$('view-game').classList.contains('active');
+    if(!live)return;
+    if(fps<LOW_FPS){
+      good=0;
+      if(ratio>MIN_RATIO+.01)applyRatio(ratio-.25);
+      else if(!shadowLow){shadowLow=true;shadowSize(1024)}
+    }else if(fps>HIGH_FPS){
+      if(++good>=4){                       /* 10 s of headroom */
+        good=0;
+        if(shadowLow){shadowLow=false;shadowSize(2048)}
+        else if(ratio<MAX_RATIO-.01)applyRatio(ratio+.25);
+      }
+    }else good=0;
+  })(performance.now());
+}
+
+/* =====================================================
+   2. VOLUME + MUTE WIDGET
+   ===================================================== */
+var vol=1,mutedUI=false;
+try{vol=parseFloat(localStorage.getItem('mc_vol'));if(isNaN(vol))vol=1;mutedUI=localStorage.getItem('mc_vol_mute')==='1'}catch(e){}
+function eff(){return mutedUI?0:vol}
+function applyVol(){
+  try{OUT.gain.value=.9*eff()}catch(e){}
+  try{localStorage.setItem('mc_vol',vol);localStorage.setItem('mc_vol_mute',mutedUI?'1':'0')}catch(e){}
+  var b=$('mc-vol-btn');if(b)b.textContent=mutedUI||vol===0?'\uD83D\uDD07':vol<.5?'\uD83D\uDD09':'\uD83D\uDD0A';
+}
+var box=document.createElement('div');box.id='mc-vol';
+box.innerHTML='<button id="mc-vol-btn" title="Mute (M)">\uD83D\uDD0A</button><input id="mc-vol-r" type="range" min="0" max="1" step="0.05">';
+document.body.appendChild(box);
+$('mc-vol-r').value=vol;
+$('mc-vol-r').oninput=function(){vol=parseFloat(this.value);mutedUI=false;applyVol()};
+$('mc-vol-btn').onclick=function(){mutedUI=!mutedUI;applyVol()};
+applyVol();
+/* host + guest voices follow the volume */
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){try{u.volume=Math.min(1,(u.volume==null?1:u.volume)*eff())}catch(e){}return oSp.call(speechSynthesis,u)};
+/* keep the gain applied if another patch resets it */
+setInterval(function(){try{var w=.9*eff();if(Math.abs(OUT.gain.value-w)>.01)OUT.gain.value=w}catch(e){}},1500);
+
+/* =====================================================
+   3. KEYBOARD SHORTCUTS
+   ===================================================== */
+if(KEYS)addEventListener('keydown',function(e){
+  var tag=(e.target&&e.target.tagName)||'';
+  if(/INPUT|SELECT|TEXTAREA/.test(tag)||e.ctrlKey||e.metaKey||e.altKey)return;
+  var k=e.key.toLowerCase();
+  if(k==='m'){$('mc-vol-btn').click();return}
+  var vg=$('view-game');
+  if(!vg||!vg.classList.contains('active'))return;
+  if($('mc-ov')&&$('mc-ov').classList.contains('on'))return;
+  if($('intro')&&$('intro').classList.contains('on'))return;
+  var i='abcd'.indexOf(k);
+  if(i>=0&&k.length===1){
+    var b=$('btn-opt-'+i);
+    if(b&&b.classList.contains('revealed')&&b.style.visibility!=='hidden'&&b.style.pointerEvents!=='none'&&!$('mc-fa')){e.preventDefault();b.click()}
+    return;
+  }
+  var fn={'1':'use5050','2':'usePoll','3':'usePhone'}[k];
+  if(fn&&typeof window[fn]==='function'){e.preventDefault();window[fn]()}
+});
+
+/* =====================================================
+   4. "+$" POPUP ON A CORRECT ANSWER
+   ===================================================== */
+var stage=$('studio-stage-container');
+function popup(txt){
+  if(!stage)return;
+  var old=$('mc-prize');if(old)old.remove();
+  var d=document.createElement('div');d.id='mc-prize';d.textContent=txt;stage.appendChild(d);
+  setTimeout(function(){if(d.parentNode)d.remove()},2100);
+}
+var grid=document.querySelector('#view-game .options-grid');
+if(grid){
+  var lastCorrect=null;
+  new MutationObserver(function(){
+    var c=grid.querySelector('.opt-btn.correct'),w=grid.querySelector('.opt-btn.wrong');
+    if(!c){lastCorrect=null;return}
+    if(c===lastCorrect)return;lastCorrect=c;
+    if(w||(M3&&M3.busy)||$('red-alert').classList.contains('active'))return;   /* wrong / time-up reveal */
+    if(typeof currentQuestionIdx==='number'&&currentQuestionIdx>0)popup('+'+fmt(prize(currentQuestionIdx-1)));
+  }).observe(grid,{attributes:true,subtree:true,attributeFilter:['class']});
+}
+
+/* =====================================================
+   5. LOW-TIME PULSE ON THE QUESTION BOX
+   ===================================================== */
+setInterval(function(){
+  var vg=$('view-game');if(!vg)return;
+  var low=vg.classList.contains('active')&&typeof timerSeconds==='number'&&timerSeconds>0&&timerSeconds<=7
+          &&typeof qLocked!=='undefined'&&!qLocked&&!window.__phoneActive;
+  vg.classList.toggle('mc-lowtime',!!low);
+},300);
+
+/* =====================================================
+   6. DON'T RENDER WHILE THE TAB IS HIDDEN
+   ===================================================== */
+if(M3&&M3.ren&&!M3.ren.__hidSkip){
+  var r0=M3.ren.render.bind(M3.ren);
+  M3.ren.render=function(a,b){if(document.hidden)return;return r0(a,b)};
+  M3.ren.__hidSkip=1;
+}
+})();
+</script>
 </body>
 </html>

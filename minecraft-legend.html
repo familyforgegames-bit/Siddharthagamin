@@ -6128,5 +6128,38 @@ roundAll();polish();
 setInterval(function(){try{roundAll();polish()}catch(e){}},1500);
 })();
 </script>
+  <!-- =====================================================================
+  FACE EACH OTHER PATCH
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the last script (after the visual upgrade patch).
+===================================================================== -->
+<script id="mc-face-each-other">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcFace)return;window.__mcFace=1;
+
+var LISTEN=0.62;   /* how far the listener turns toward the other person (radians, 0 = camera, 0.8 = nearly sideways) */
+var SPEAK=0.42;    /* the speaker turns a little less, so the face stays visible to the camera */
+var SMOOTH=0.07;   /* how fast they turn (higher = quicker) */
+
+var H=M3.H,G=M3.G,hy=0,gy=0,prev=window.mcPost;
+
+window.mcPost=function(n){
+  if(prev)prev(n);
+  /* leave them alone during the party dance and the wrong-answer scene */
+  var free=!M3.busy&&!document.body.classList.contains('partying')&&G.g.visible&&H.g.visible;
+  var ht=0,gt=0;
+  if(free){
+    ht= (H.talking&&!G.talking)?SPEAK:LISTEN;     /* host faces right, toward the guest */
+    gt=-((G.talking&&!H.talking)?SPEAK:LISTEN);   /* guest faces left, toward the host */
+  }
+  hy+=(ht-hy)*SMOOTH;gy+=(gt-gy)*SMOOTH;
+  if(free||Math.abs(hy)>.01||Math.abs(gy)>.01){
+    if(!free&&!M3.busy){H.g.rotation.y=hy;G.g.rotation.y=gy}   /* ease back to the front */
+    else if(free){H.g.rotation.y=hy;G.g.rotation.y=gy}
+  }
+};
+})();
+</script>
 </body>
 </html>

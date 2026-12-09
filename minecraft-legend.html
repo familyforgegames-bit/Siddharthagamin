@@ -6161,5 +6161,64 @@ window.mcPost=function(n){
 };
 })();
 </script>
+  <!-- =====================================================================
+  LIGHTING FIX PATCH (fixes the "photo against the sun" look)
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the very last script. live.html needs no change.
+===================================================================== -->
+<script id="mc-lighting-fix">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcLightFix)return;window.__mcLightFix=1;
+
+/* ---------- tuning knobs (lower = darker) ---------- */
+var EXPOSURE=0.82;   /* overall brightness of the picture */
+var AMBIENT=0.50;    /* flat light that fills everything */
+var SKY=0.45;        /* soft sky light added by the visual patch */
+var KEY=0.60;        /* main light from the front */
+var RIM=0.70;        /* back rim lights */
+var LAMPS=0.80;      /* torches and coloured point lights */
+var REFLECT=0.12;    /* reflections on walls, desk and clothes */
+var FLOOR_REFLECT=0.55;
+
+var T=M3.T,sc=M3.sc,ren=M3.ren;
+
+/* the picture */
+ren.toneMappingExposure=EXPOSURE;
+if(M3.SCR&&M3.SCR.material)M3.SCR.material.toneMapped=false;   /* the wall TV keeps its crisp colours */
+
+/* scale every light, without fighting the game's own light animation */
+function dim(l){
+  if(l.userData.dimmed)return;l.userData.dimmed=1;
+  var f=l.isAmbientLight?AMBIENT:l.isHemisphereLight?SKY:l.isDirectionalLight?(l.castShadow?KEY:RIM):LAMPS,raw=l.intensity;
+  Object.defineProperty(l,'intensity',{configurable:true,get:function(){return raw*f},set:function(v){raw=v}});
+}
+function lights(){sc.children.forEach(function(o){if(o.isLight)dim(o)})}
+
+/* softer reflections (these were washing out the desk and the wall) */
+function reflections(){
+  sc.traverse(function(o){
+    if(!o.isMesh)return;
+    [].concat(o.material).forEach(function(m){
+      if(!m||!m.isMeshStandardMaterial||m.userData.rf)return;
+      m.userData.rf=1;
+      var floor=m.metalness>.2;               /* the glossy stage floor */
+      m.envMapIntensity=floor?FLOOR_REFLECT:Math.min(m.envMapIntensity,REFLECT);
+    });
+  });
+}
+
+lights();reflections();
+setInterval(function(){try{lights();reflections()}catch(e){}},1500);
+
+/* press L in the game to cycle brightness while you test: dark / normal / bright */
+var steps=[.65,.82,1],i=1;
+addEventListener('keydown',function(e){
+  if(e.key!=='l'&&e.key!=='L')return;
+  i=(i+1)%steps.length;ren.toneMappingExposure=steps[i];
+  console.log('exposure',steps[i]);
+});
+})();
+</script>
 </body>
 </html>

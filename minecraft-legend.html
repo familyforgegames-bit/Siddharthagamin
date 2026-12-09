@@ -7643,5 +7643,76 @@ window.askFinal=function(sel,line,el){
 };
 })();
 </script>
+  <style id="mc-lightfix2-css">
+#mcs canvas{filter:none!important}            /* removes the extra contrast/brightness filter */
+#mc-bloom{display:none!important}             /* removes the screen-blend bloom haze */
+#mcs::after{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 62%,rgba(0,0,0,.3) 100%)!important}
+#mcs::before{opacity:.04!important}
+</style>
+<script id="mc-lightfix2-js">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcLF2)return;window.__mcLF2=1;
+
+/* ---------- tuning knobs (lower = less glare) ---------- */
+var EXPOSURE=0.72;    /* overall brightness (0.6 darker ... 0.9 brighter) */
+var GLOW=0.18;        /* halos around torches and lamps (0 = none) */
+var SPOT=0.05;        /* the light beams from the ceiling (0 = none) */
+var DUST=0.25;        /* floating dust sparkles (0 = none) */
+var SHEEN=0;          /* white shine stripes on the floor (0 = none) */
+var FLOOR_ENV=0.15;   /* reflections on the checker floor */
+var FLOOR_ROUGH=0.6;  /* floor roughness: higher = less mirror-like */
+
+var T=M3.T,sc=M3.sc,ren=M3.ren;
+
+/* remove the bloom layer completely */
+var bl=document.getElementById('mc-bloom');if(bl)bl.remove();
+
+/* scale the opacity of every additive (glowing) object, even though other code keeps setting it */
+function tame(mat,f){
+  if(!mat||mat.userData.lf2)return;mat.userData.lf2=1;
+  var raw=mat.opacity;
+  Object.defineProperty(mat,'opacity',{configurable:true,get:function(){return raw*f},set:function(v){raw=v}});
+}
+function fix(){
+  sc.traverse(function(o){
+    if(!o.material)return;
+    var list=[].concat(o.material);
+    list.forEach(function(m){
+      if(!m)return;
+      /* glowing things */
+      if(m.blending===T.AdditiveBlending&&m.transparent){
+        if(o.isSprite)tame(m,GLOW);
+        else if(o.isPoints){tame(m,DUST);m.size=.12}
+        else if(o.geometry&&o.geometry.type==='CylinderGeometry')tame(m,SPOT);       /* spotlight cones */
+        else if(o.geometry&&o.geometry.type==='PlaneGeometry')tame(m,SHEEN);         /* floor sheen */
+      }
+      /* glossy stage floor */
+      if(m.isMeshStandardMaterial&&m.metalness>.04&&o.geometry&&o.geometry.type==='PlaneGeometry'){
+        m.metalness=.05;m.roughness=FLOOR_ROUGH;m.envMapIntensity=FLOOR_ENV;
+      }
+    });
+  });
+  /* the sheen plane is invisible when set to 0 */
+  if(SHEEN===0)sc.traverse(function(o){
+    if(o.isMesh&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===21&&o.geometry.parameters.height===9&&o.material.blending===T.AdditiveBlending)o.visible=false;
+  });
+}
+fix();setInterval(function(){try{fix()}catch(e){}},1500);
+
+/* hold the exposure every frame (other patches change it) */
+var prev=window.mcPost;
+window.mcPost=function(n){
+  if(prev)prev(n);
+  ren.toneMappingExposure=EXPOSURE;
+};
+
+/* live tuning while you test: [ = darker, ] = brighter */
+addEventListener('keydown',function(e){
+  if(e.key==='['){EXPOSURE=Math.max(.4,EXPOSURE-.05);console.log('exposure',EXPOSURE.toFixed(2))}
+  if(e.key===']'){EXPOSURE=Math.min(1.2,EXPOSURE+.05);console.log('exposure',EXPOSURE.toFixed(2))}
+});
+})();
+</script>
 </body>
 </html>

@@ -5857,5 +5857,137 @@ upgrade();
 setInterval(upgrade,1000);   /* catches new characters and costume changes */
 })();
 </script>
+  <script id="ff-characters-v2">
+(function(){
+if(window.__ffChars2)return;window.__ffChars2=1;
+var M3=window.MC3D, oldSet=window.mcSetMob;
+if(!M3||!oldSet)return;
+var G=M3.G,B=M3.B,M=M3.M,BM=M3.BM,T=M3.T;
+var CH={
+ knight:['Forge Knight','🛡️','#4a5566','#2f3848','#222936','#ff9a1f'],
+ crystal:['Crystal Explorer','💎','#e2b08c','#1f8a70','#5a4632','#2b4c8c'],
+ robot:['Lantern Robot','🤖','#c9a45c','#8a6a34','#4d4030','#5ff5ff'],
+ pilot:['Star Pilot','🚀','#d9a47f','#e8e8f0','#4a5a8a','#1c6fd0'],
+ ranger:['Forest Ranger','🌲','#c68b67','#3f6b2f','#4a3320','#244a1c'],
+ me:['Photo Hero','📷','#d9a47f','#7a1f2b','#222936','#333333'],
+ son:['Junior Hero','⭐','#e2b08c','#1d4fa0','#222936','#333333']
+};
+var extras=[], photo=null;
+function get(k){try{return localStorage.getItem('ff_face_'+k)}catch(e){return null}}
+
+/* face panel for real photos */
+var cv=document.createElement('canvas');cv.width=cv.height=256;
+var tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;
+var face=new T.Mesh(new T.PlaneGeometry(.9,.9),new T.MeshBasicMaterial({map:tex}));
+face.position.z=.457;face.visible=false;G.head.add(face);
+function drawFace(open){
+  if(!photo)return;
+  var x=cv.getContext('2d'),m=185;
+  x.drawImage(photo,0,0);
+  if(open>1){
+    x.fillStyle='#2a0808';x.fillRect(88,m,80,open);
+    x.drawImage(photo,64,m,128,256-m,64,m+open,128,256-m);
+  }
+  tex.needsUpdate=true;
+}
+(function talk(t){
+  requestAnimationFrame(talk);
+  if(face.visible)drawFace(G.talking?Math.abs(Math.sin(t/90))*14:0);
+})(0);
+
+window.mcSetMob=function(k){
+  if(!k||k==='enderman')k='knight';
+  extras.forEach(function(g){g.parent.remove(g)});extras=[];
+  face.visible=false;photo=null;window.__mcMob=k;
+  oldSet(k);
+  var c=CH[k];if(!c)return;
+  G.o.skin=c[2];
+  G.o.fd=function(r){r(1,3,2,1,c[5]);r(5,3,2,1,c[5]);r(2,6,4,1,'#4a2018')};
+  G.g.children[1].material=M(c[3],12);
+  G.g.children[2].material=G.g.children[3].material=M(c[4],12);
+  [G.al,G.ar].forEach(function(a){a.children[0].material=M(c[3],12)});
+  var h=new T.Group(),b=new T.Group();G.head.add(h);G.g.add(b);extras=[h,b];
+  if(k==='knight'){
+    B(1,.2,1,M('#8993a6'),0,.5,0,h);B(.14,.45,.7,BM(0xe0531a),0,.82,0,h);
+    B(.36,.14,.04,BM(0xffb703),0,1.5,.29,b);
+  }
+  if(k==='crystal'){
+    B(1.35,.1,1.35,M('#8a5a2b'),0,.48,0,h);B(.8,.35,.8,M('#8a5a2b'),0,.7,0,h);
+    B(.22,.22,.05,BM(0xc77dff),0,1.45,.29,b);
+  }
+  if(k==='robot'){
+    B(.08,.35,.08,M('#e0bd72'),0,.62,0,h);B(.26,.26,.26,BM(0xffe27a),0,.9,0,h);
+    B(.5,.5,.05,BM(0xffb347),0,1.35,.29,b);
+  }
+  if(k==='pilot'){
+    B(1.06,.25,1.06,M('#e8e8f0'),0,.55,0,h);B(.8,.14,.08,BM(0x4ad8ff),0,.5,.52,h);
+    B(.3,.3,.05,BM(0xff4d4d),0,1.4,.29,b);
+  }
+  if(k==='ranger'){
+    B(1.1,.28,1.1,M('#2f5a24'),0,.55,0,h);B(.1,.5,.1,BM(0xffb703),.5,.8,0,h);
+    B(.7,.8,.3,M('#6b4a2a'),0,1.3,-.42,b);
+  }
+  G.face(0);
+  var src=(k==='me'||k==='son')&&get(k);
+  if(src){
+    var im=new Image();
+    im.onload=function(){if(window.__mcMob===k){photo=im;face.visible=true;drawFace(0)}};
+    im.src=src;
+  }
+};
+
+/* login list: remove Enderman, add the new characters */
+for(var i=MOBL.length-1;i>=0;i--)if(MOBL[i][0]==='enderman')MOBL.splice(i,1);
+var sel=document.getElementById('mob-input'),chips=document.getElementById('mob-chips');
+document.querySelectorAll('.mob-chip[data-k="enderman"],#mob-input option[value="enderman"]').forEach(function(e){e.remove()});
+Object.keys(CH).forEach(function(k){
+  MOBL.push([k,CH[k][1],CH[k][0]]);
+  sel.add(new Option(CH[k][0],k));
+  chips.insertAdjacentHTML('beforeend','<button type="button" class="mob-chip" data-k="'+k+'"><span>'+CH[k][1]+'</span><b>'+CH[k][0]+'</b></button>');
+  chips.lastChild.onclick=function(){setMobUI(k)};
+});
+Object.keys(stats).forEach(function(n){
+  var p=stats[n].profile;if(p&&p.mob==='enderman')p.mob='knight';
+});
+sv();
+
+/* mode screen: change character and add photos without losing progress */
+var box=document.createElement('div');box.className='mode-card';
+box.innerHTML='<div class="mode-title" style="font-size:12px">MY CHARACTER</div>'
+ +'<select id="ff-pick" style="width:100%;padding:10px">'+MOBL.map(function(m){return '<option value="'+m[0]+'">'+m[2]+'</option>'}).join('')+'</select>'
+ +'<p>My photo: <input type="file" accept="image/*" data-k="me"></p>'
+ +'<p>Son photo: <input type="file" accept="image/*" data-k="son"></p>';
+document.getElementById('view-modes').appendChild(box);
+var pickEl=box.querySelector('#ff-pick');
+function use(k){
+  var u=stats[username]=stats[username]||{};u.profile=u.profile||{};
+  u.profile.mob=k;sv();pickEl.value=k;mcSetMob(k);
+}
+pickEl.onchange=function(){use(this.value)};
+box.querySelectorAll('input[type=file]').forEach(function(inp){
+  inp.onchange=function(){
+    var f=inp.files[0],k=inp.dataset.k;if(!f)return;
+    var im=new Image();
+    im.onload=function(){
+      var c=document.createElement('canvas');c.width=c.height=256;
+      var s=Math.min(im.width,im.height);
+      c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);
+      try{localStorage.setItem('ff_face_'+k,c.toDataURL('image/jpeg',.85))}catch(e){toast('Could not save the photo')}
+      URL.revokeObjectURL(im.src);use(k);
+    };
+    im.src=URL.createObjectURL(f);
+  };
+});
+
+var oldIntro=window.mcIntroLines;
+window.mcIntroLines=function(){
+  var lines=oldIntro.apply(this,arguments),c=CH[((stats[username]||{}).profile||{}).mob];
+  if(c)lines.forEach(function(l){l.t=l.t.replace(/\bZombie\b/g,c[0])});
+  return lines;
+};
+pickEl.value=window.__mcMob||'knight';
+mcSetMob(window.__mcMob||'knight');
+})();
+</script>
 </body>
 </html>

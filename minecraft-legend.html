@@ -5795,5 +5795,67 @@ var tinted=0;
 })(performance.now());
 })();
 </script>
+  <script id="mc-realistic-render">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcReal)return;window.__mcReal=1;
+var T=M3.T, sc=M3.sc, ren=M3.ren;
+var SHADOW_SIZE=2048;   /* use 1024 if the live stream stutters */
+
+/* sharper picture */
+ren.setPixelRatio(Math.min((window.devicePixelRatio||1)*1.5,2));
+var cv=ren.domElement;
+if(cv.clientWidth)ren.setSize(cv.clientWidth,cv.clientHeight,false);
+
+/* film-style colour */
+ren.toneMapping=T.ACESFilmicToneMapping;
+ren.toneMappingExposure=1.25;
+ren.physicallyCorrectLights=false;
+
+/* soft shadows from the main light */
+ren.shadowMap.enabled=true;
+ren.shadowMap.type=T.PCFSoftShadowMap;
+sc.children.forEach(function(l){
+  if(!l.isDirectionalLight)return;
+  l.position.set(6,14,9);
+  l.castShadow=true;
+  l.shadow.mapSize.set(SHADOW_SIZE,SHADOW_SIZE);
+  var c=l.shadow.camera;
+  c.left=-18;c.right=18;c.top=18;c.bottom=-18;c.near=1;c.far=50;
+  c.updateProjectionMatrix();
+  l.shadow.bias=-0.0005;
+  l.shadow.normalBias=0.03;
+});
+
+/* better surfaces: swap flat materials for light-reactive ones */
+var done=new WeakMap();
+function better(m,isFloor){
+  if(!m||!m.isMeshLambertMaterial)return m;
+  if(done.has(m))return done.get(m);
+  var n=new T.MeshStandardMaterial({
+    map:m.map, color:m.color, emissive:m.emissive, emissiveMap:m.emissiveMap,
+    transparent:m.transparent, opacity:m.opacity, alphaTest:m.alphaTest, side:m.side,
+    roughness:isFloor?0.42:0.78,
+    metalness:isFloor?0.12:0.02
+  });
+  done.set(m,n);
+  return n;
+}
+function upgrade(){
+  sc.traverse(function(o){
+    if(!o.isMesh)return;
+    var floor=o.geometry.type==='PlaneGeometry'&&Math.abs(o.rotation.x+Math.PI/2)<0.01;
+    var list=[].concat(o.material);
+    if(!list.some(function(m){return m.isMeshLambertMaterial}))return;
+    var next=list.map(function(m){return better(m,floor)});
+    o.material=Array.isArray(o.material)?next:next[0];
+    o.receiveShadow=true;
+    o.castShadow=!floor&&o.geometry.type==='BoxGeometry';
+  });
+}
+upgrade();
+setInterval(upgrade,1000);   /* catches new characters and costume changes */
+})();
+</script>
 </body>
 </html>

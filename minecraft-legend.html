@@ -7876,5 +7876,128 @@ if(M3&&M3.ren&&!M3.ren.__hidSkip){
 }
 })();
 </script>
+  <script id="mc-tricky-facts-safe">
+(function(){
+if(window.__mcTrickyFacts)return;window.__mcTrickyFacts=1;
+var $=function(i){return document.getElementById(i)};
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+
+/* ===== 1. REMOVE "ASK A REAL PERSON" (no WhatsApp, no copying, no real numbers) ===== */
+window.askReal=function(){};
+function strip(){
+  document.querySelectorAll('#mc-ov button').forEach(function(b){
+    var oc=b.getAttribute('onclick')||'';
+    if(/askReal/.test(oc)||/WhatsApp|REAL PERSON/i.test(b.textContent))b.remove();
+  });
+}
+var ov=$('mc-ov');
+if(ov)new MutationObserver(strip).observe(ov,{childList:true,subtree:true});
+strip();
+/* blank the demo login values */
+['username-input','password-input'].forEach(function(i){var e=$(i);if(e)e.value=''});
+
+/* ===== 2. NEW TRICKY QUESTIONS ===== */
+/* difficulty(1-10)|question|CORRECT|wrong|wrong|wrong */
+var RAW=`
+5|How many Iron Ingots craft a pickaxe, axe, shovel, hoe and sword together?|11|9|13|15
+5|How many Diamonds craft a full set of diamond armor?|24|20|28|32
+5|You carry 2 full stacks of Eggs and 5 extra. How many Eggs in total?|37|32|21|42
+5|How many planks do one Bookshelf and one Chest need together?|14|12|16|10
+5|A Beacon needs 5 Glass, 3 Obsidian and a Nether Star. How many items in total?|9|8|10|11
+5|How many Glowstone Dust craft one Glowstone block?|4|9|2|6
+5|What is the max level of the Mending enchantment?|I|II|III|V
+5|What is the max level of Luck of the Sea?|III|II|IV|V
+5|What is the max level of the Power enchantment?|V|III|IV|VI
+5|What is the max level of Bane of Arthropods?|V|III|IV|VI
+5|How many Blaze Powder do you get from one Blaze Rod?|2|1|3|4
+5|Which of these can NOT be ridden with a saddle?|Cow|Pig|Strider|Horse
+5|How many dye colours can sheep wool be?|16|12|8|15
+5|What does a Wet Sponge need to become dry again?|Smelting in a Furnace|Throwing it in lava|Leaving it in sunlight|Crafting it with Sand
+5|What happens when you right-click a Dragon Egg?|It teleports|It hatches|It explodes|It breaks
+6|What is the advancement for opening your inventory called?|Taking Inventory|Getting Wood|Benchmarking|Stone Age
+6|What is the advancement for entering the Nether called?|We Need to Go Deeper|Into Fire|Return to Sender|Subspace Bubble
+6|What is the advancement for killing the Ender Dragon called?|Free the End|The Next Generation|Remote Getaway|The End?
+6|What is the advancement for mining Stone with a pickaxe called?|Stone Age|Getting an Upgrade|Acquire Hardware|Isn't It Iron Pick
+6|What do you need to craft a Fire Charge?|Blaze Powder, Gunpowder and Coal|Blaze Rod, Flint and Coal|Magma Cream, Gunpowder and Coal|Blaze Powder, Sand and Coal
+6|Magma Cream is crafted from Slimeball and what?|Blaze Powder|Blaze Rod|Lava Bucket|Magma Block
+6|Which of these is NOT a Villager biome variant?|Nether|Taiga|Jungle|Savanna
+6|What is the highest possible light level?|15|16|14|20
+6|What is a Chicken Jockey?|A baby Zombie riding a Chicken|A Skeleton riding a Chicken|A Villager riding a Chicken|A Chicken in armor
+6|Which artist composed Pigstep?|Lena Raine|C418|Kumi Tanioka|Samuel Aberg
+6|Which artist composed the original songs Sweden and Wet Hands?|C418|Lena Raine|Notch|Kumi Tanioka
+7|At which Y level does lava fill caves in the Overworld (1.18+)?|-54|-64|0|10
+7|At which Y level is the lava sea in the Nether?|31|63|0|50
+7|What is the most items a full Shulker Box can hold of one stackable-to-64 item?|1,728|1,152|2,048|1,296
+7|What does a Sculk Catalyst do?|Spreads sculk when mobs die nearby|Detects vibrations|Summons the Warden|Powers a Beacon
+7|What happens when you mine a Budding Amethyst block?|It can never be collected, even with Silk Touch|It drops itself with Silk Touch|It drops Amethyst Shards|It turns into Calcite
+7|In which year was the first public version of Minecraft released?|2009|2010|2011|2012
+8|What is the default Java Edition world border width in blocks?|59,999,968|30,000,000|60,000,000|1,000,000
+8|How far can a Java Survival player reach to break blocks?|4.5 blocks|3 blocks|5 blocks|6 blocks
+`;
+var EXTRA=RAW.trim().split('\n').map(function(l){var p=l.split('|').map(function(s){return s.trim()});return{d:+p[0],q:p[1],c:p[2],w:p.slice(3,6)}})
+  .filter(function(b){return b.d&&b.q&&b.c&&b.w.length===3});
+var HK='mc_tricky_hist_v1',hist=[];try{hist=JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){}
+var oGen=window.generateQuestion;
+window.generateQuestion=function(){
+  var target=Math.min(10,1+(currentQuestionIdx+(level-1)*15)*.3);
+  if(target>=3.5&&Math.random()<.4){
+    var c=EXTRA.filter(function(b){return Math.abs(b.d-target)<=2&&hist.indexOf(b.q)<0});
+    if(!c.length&&hist.length){hist=[];c=EXTRA.filter(function(b){return Math.abs(b.d-target)<=2})}
+    if(c.length){
+      var b=P(c);hist.push(b.q);try{localStorage.setItem(HK,JSON.stringify(hist.slice(-300)))}catch(e){}
+      var q=mk(b.q,b.c,b.w);q.key='tr|'+b.q;return q;
+    }
+  }
+  return oGen.apply(this,arguments);
+};
+
+/* ===== 3. COOL FACTS in the chit-chat breaks ===== */
+var FACTS=[
+"Minecraft is the best selling video game of all time, with well over three hundred million copies sold.",
+"The Creeper was born by accident, when its creator mixed up the height and width while making a pig.",
+"Cats scare away both Creepers and Phantoms, so a cat at home keeps your base safe.",
+"A wolf's tail shows how healthy it is. The lower the tail, the lower its health.",
+"Dolphins lead you to underwater treasure when you feed them fish.",
+"Parrots can copy the sounds of hostile mobs, like the hiss of a Creeper.",
+"Axolotls play dead when they are badly hurt, and they slowly heal while doing it.",
+"Turtles always swim back to the beach where they were born to lay their eggs.",
+"Foxes can pick up items and carry them in their mouths.",
+"Bees die after they sting you, so be kind to them.",
+"One block in the Nether equals eight blocks in the Overworld, so portals are a great shortcut.",
+"If lightning strikes a Pig, it turns into a Zombified Piglin. And if it strikes a Villager, it becomes a Witch.",
+"Walking from the centre of the world to the world border without stopping would take about eighty days.",
+"Microsoft bought Mojang in 2014 for two and a half billion dollars.",
+"The Dragon Egg teleports away when you click on it, so you need a trick to collect it."];
+var REACT=["Wow, I did not know that!","That is amazing! I will tell my friends.","No way! That is so cool.","Ha, I actually knew that one, but it is still fun.","Interesting! I feel smarter already."];
+var FOLLOW=["See, you learn while you play!","Knowledge is the best armor.","Stay with us, there are more facts to come!"];
+var FU='mc_fact_used3',used=[];try{used=JSON.parse(localStorage.getItem(FU)||'[]')}catch(e){}
+function nextFact(){
+  var fr=FACTS.map(function(f,i){return i}).filter(function(i){return used.indexOf(i)<0});
+  if(!fr.length){used=[];fr=FACTS.map(function(f,i){return i})}
+  var k=P(fr);used.push(k);try{localStorage.setItem(FU,JSON.stringify(used))}catch(e){}
+  return FACTS[k];
+}
+var ftok=0,oChat=window.mcChat,FACT_CHANCE=.3;
+function stopFact(){ftok++;var b=$('mc-skipfact');if(b)b.remove()}
+if(typeof oChat==='function')window.mcChat=function(next){
+  var M3=window.MC3D;
+  if((M3&&M3.busy)||localStorage.getItem('mc_nochat')==='1'||Math.random()>=FACT_CHANCE)return oChat.apply(this,arguments);
+  var tok=++ftok,sb=document.createElement('button');
+  sb.id='mc-skipfact';sb.textContent='SKIP \u25B6';sb.style.cssText="position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:12px 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#9ad7ff,#2a86d4)";
+  document.body.appendChild(sb);
+  sb.onclick=function(){if(tok!==ftok)return;try{stopSpeech()}catch(e){}stopFact();next()};
+  var steps=[['host',P(["Here is a cool fact for you.","Fun fact time!","Did you know this?"])+" "+nextFact()],['guest',P(REACT)],['host',P(FOLLOW)]],i=0;
+  (function nx(){
+    if(tok!==ftok)return;
+    if(i>=steps.length){stopFact();return next()}
+    var s=steps[i++],go=function(){setTimeout(nx,250)};
+    s[0]==='host'?speakTextHuman(s[1],null,go):speakAs('guest',s[1],go);
+  })();
+};
+['walkAway','toMenu','resetGameState','levelUp','beginGame','loadNextQuestion'].forEach(function(n){
+  var o=window[n];if(typeof o==='function')window[n]=function(){stopFact();return o.apply(this,arguments)};
+});
+})();
+</script>
 </body>
 </html>

@@ -7380,5 +7380,107 @@ wrap('mcChat',function(o,a){
 });
 })();
 </script>
+  <script id="mc-call-laugh">
+(function(){
+if(window.__mcLaugh)return;window.__mcLaugh=1;
+
+var LAUGH_VOL=0.9;  /* laugh loudness */
+var EXCITE=0.8;     /* chance the friend reacts excitedly during the call (0 = never) */
+
+/* ---------- 1. guest speaks at NORMAL speed during the call ---------- */
+try{Object.defineProperty(window,'__phFast',{configurable:true,get:function(){return 0},set:function(){}})}catch(e){}
+
+/* ---------- 2. natural laughs ---------- */
+/* Best: put real laugh recordings in the same folder as the game:
+   laugh-1.mp3, laugh-2.mp3, laugh-3.mp3 (free laugh sound effects work well).
+   Without files, a synthesized "ha ha ha" is played instead of the robot reading "ha ha". */
+var files=[];
+['laugh-1.mp3','laugh-2.mp3','laugh-3.mp3'].forEach(function(f){
+  fetch(f,{method:'HEAD',cache:'no-store'}).then(function(r){if(r.ok)files.push(f)}).catch(function(){});
+});
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+
+function synth(fem){
+  try{
+    audioCtx.resume();
+    var t0=audioCtx.currentTime,n=4+(Math.random()*3|0),base=fem?300:170;
+    for(var i=0;i<n;i++){
+      var t=t0+i*.15+Math.random()*.02,amp=.17*(1-i/(n+1));
+      var o=audioCtx.createOscillator(),bp=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+      o.type='sawtooth';
+      o.frequency.setValueAtTime(base*(1.12-i*.03)*(1+Math.random()*.06),t);
+      o.frequency.exponentialRampToValueAtTime(base*.8,t+.12);
+      bp.type='bandpass';bp.Q.value=4;bp.frequency.value=(fem?850:700)+Math.random()*150;
+      g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.13);
+      o.connect(bp);bp.connect(g);g.connect(OUT);o.start(t);o.stop(t+.15);
+      var nb=audioCtx.createBufferSource();nb.buffer=noiseBuf();
+      var hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;
+      var ng=audioCtx.createGain();ng.gain.setValueAtTime(amp*.35,t);ng.gain.exponentialRampToValueAtTime(.001,t+.09);
+      nb.connect(hp);hp.connect(ng);ng.connect(OUT);nb.start(t,0,.1);
+    }
+  }catch(e){}
+}
+function laugh(fem){
+  if(files.length){
+    try{var a=new Audio(P(files));a.volume=LAUGH_VOL;var pr=a.play();if(pr&&pr.catch)pr.catch(function(){synth(fem)});return files.length?1100:850}catch(e){}
+  }
+  synth(fem);return 850;
+}
+
+var LAUGH_TEST=/\b(?:ha(?:[\s,]*ha)+|hee(?:[\s,]*hee)+|he(?:[\s,]*he)+|ho(?:[\s,]*ho)+|hahaha*|hehe+|hoho+)\b|\bha(?=!)/i;
+var LAUGH_ALL=/\b(?:ha(?:[\s,]*ha)+|hee(?:[\s,]*hee)+|he(?:[\s,]*he)+|ho(?:[\s,]*ho)+|hahaha*|hehe+|hoho+)\b[!.,?]*|\bha(?=!)!?/gi;
+
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){
+  try{
+    var t=String(u.text||'');
+    if(LAUGH_TEST.test(t)){
+      var atStart=/^\W*(?:ha|he|ho)/i.test(t),
+          clean=t.replace(LAUGH_ALL,' ').replace(/\s{2,}/g,' ').trim(),
+          fem=(u.pitch||1)>1.2,
+          sq=(typeof speechSynthesis!=='undefined'&&typeof speechSeq!=='undefined')?speechSeq:0;
+      if(!clean||!/[a-z0-9]/i.test(clean)){      /* the line was only a laugh */
+        laugh(fem);
+        setTimeout(function(){if(u.onstart)u.onstart();setTimeout(function(){if(u.onend)u.onend()},800)},0);
+        return;
+      }
+      u.text=clean;
+      if(atStart){                               /* laugh first, then the words */
+        var wait=laugh(fem);
+        setTimeout(function(){
+          if(typeof speechSeq!=='undefined'&&speechSeq!==sq)return;   /* skipped / stopped meanwhile */
+          oSp.call(speechSynthesis,u);
+        },wait);
+        return;
+      }
+      u.addEventListener('end',function(){laugh(fem)});   /* words first, then the laugh */
+    }
+  }catch(e){}
+  return oSp.call(speechSynthesis,u);
+};
+
+/* ---------- 3. friend / family get excited during the phone call ---------- */
+var EX={
+  parent:{open:["Oh my goodness, is this the show?!","Oh wow, my heart is racing!"],pre:["I am so proud of you already!","I am so excited right now!"],post:["Go, my dear, go!","You can do it, I believe in you!"]},
+  partner:{open:["Oh wow, is this really the show?!","Oh my goodness, I am so excited!"],pre:["Ha ha, I cannot believe I am on the show!","I am so excited right now!"],post:["Go get it, love!","You are amazing, go go go!"]},
+  child:{open:["Wow! Is this the real show?!","Oh wow, wow, wow!"],pre:["Ha ha, I am on TV! This is so cool!","I am so excited!"],post:["Go go go!","You can do it!"]},
+  sibling:{open:["No way! Is this the show?!","Oh wow, what is happening?!"],pre:["Ha ha ha, I am on the show!","This is so cool, ready!"],post:["Go win it!","Do not mess it up, ha ha!"]},
+  peer:{open:["Oh wow, is this the show?!","Oh my goodness, hello!"],pre:["Ha ha, I am so excited!","This is awesome!"],post:["Go get it!","You can do it!"]}
+};
+var GRP={mother:'parent',father:'parent',wife:'partner',husband:'partner',boyfriend:'partner',girlfriend:'partner',son:'child',daughter:'child',brother:'sibling',sister:'sibling'};
+function grp(){
+  try{var f=((stats[username]||{}).profile||{}).friend||{};return EX[GRP[f.rel]]?GRP[f.rel]:'peer'}catch(e){return 'peer'}
+}
+var oAs=window.speakAs;
+window.speakAs=function(who,text,done){
+  if(who==='friend'&&window.__phoneActive&&typeof text==='string'&&Math.random()<EXCITE){
+    var g=EX[grp()];
+    if(/^Yes, (speaking|this is)/.test(text))text=P(g.open)+' '+text;
+    else if(/[Oo]ption [A-D]\b|could be|torn between/.test(text))text=P(g.pre)+' '+text+' '+P(g.post);
+  }
+  return oAs.call(this,who,text,done);
+};
+})();
+</script>
 </body>
 </html>

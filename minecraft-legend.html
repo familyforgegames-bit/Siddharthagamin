@@ -6386,5 +6386,542 @@ window.mcPost=function(n){
 };
 })();
 </script>
+  <!-- =====================================================================
+  SHOW UPGRADE PATCH 2
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the very last script (after "mc-director-phone"). live.html needs no change.
+
+  1. Monitors now sit ON THE DESK IN FRONT of the host and the guest
+     (host monitor = teleprompter card with the correct answer marked, guest monitor = the question)
+  2. The big wall screen shows the live question, and the camera sometimes cuts to it
+  3. AUDIENCE ROUNDS between questions (4 types, none repeat until all were used):
+     quiz (camera to audience, hands go up, host picks someone), show-of-hands poll,
+     host chats with a named audience member, audience member asks the contestant a question
+  4. HARDER questions (60+ new hard ones, plus a difficulty boost)
+  5. Graphics: glowing neon frame on the wall TV, floating dust in the light, glossy stage sheen,
+     monitor glow
+===================================================================== -->
+<style id="mc-ep2-css">
+#aud-cap{display:none;position:absolute;left:50%;bottom:4%;transform:translateX(-50%);max-width:88%;z-index:31;background:rgba(0,0,0,.84);border:3px solid #ffb703;border-radius:10px;padding:8px 16px;text-align:center;font:700 clamp(14px,2.4vh,28px)/1.25 Rajdhani,sans-serif;color:#fff;pointer-events:none}
+#aud-cap b{display:block;font:clamp(8px,1.2vh,11px) 'Press Start 2P',monospace;margin-bottom:4px}
+#mc-skipaud{position:fixed;right:18px;bottom:clamp(60px,9vh,100px);z-index:60;font:clamp(10px,1.4vh,14px) 'Press Start 2P',monospace;padding:12px 16px;border:3px solid #fff;border-radius:8px;cursor:pointer;color:#000;background:linear-gradient(#ffd56a,#fb8500)}
+</style>
+<script id="mc-ep2-js">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcEp2)return;window.__mcEp2=1;
+
+/* ---------- tuning knobs ---------- */
+var AUD_CHANCE=0.4;        /* chance that the break after a correct answer is an audience round (else the normal chit-chat) */
+var TV_Q_CHANCE=0.4;       /* chance the camera shows the wall screen while the question is read */
+var TV_REVEAL_CHANCE=0.4;  /* chance the camera shows the wall screen when the answer is revealed */
+var HARDER=4;              /* difficulty boost for all questions (0 = off, 4 = about +1.2 levels) */
+var TILT=1.0;              /* monitor lean: 1.0 = leaning back, 0.6 = more upright (may cover the host's chin) */
+var DUST=true;             /* floating dust in the stage light */
+
+const T=M3.T,sc=M3.sc,cam=M3.cam,B=M3.B,M=M3.M,BM=M3.BM,AUD=M3.AUD,SCR=M3.SCR;
+const $=id=>document.getElementById(id);
+const P=a=>a[Math.floor(Math.random()*a.length)];
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+const ss=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+const hash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h)};
+const F=(s,x)=>s.replace(/\{(\w+)\}/g,(m,k)=>k in x?x[k]:m);
+/* every line is used once before any line comes back */
+const bags={};
+function nr(k,arr){let b=bags[k];if(!b||!b.q.length){const q=shuffle(arr);if(b&&q.length>1&&q[q.length-1]===b.l)q.unshift(q.pop());b=bags[k]={q:q,l:null}}b.l=b.q.pop();return b.l}
+/* same, but remembered between visits */
+function nrP(k,arr,idf){let used=[];try{used=JSON.parse(localStorage.getItem(k)||'[]')}catch(e){}
+ let fr=arr.filter(x=>used.indexOf(idf(x))<0);if(!fr.length){used=[];fr=arr}
+ const c=P(fr);used.push(idf(c));try{localStorage.setItem(k,JSON.stringify(used.slice(-400)))}catch(e){}return c}
+function wrap(n,fn){const o=window[n];if(typeof o==='function')window[n]=function(){return fn.call(this,o,arguments)}}
+
+/* =====================================================
+   1. GRAPHICS HELPERS
+   ===================================================== */
+function glowTex(r,g,b){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),gr=x.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba('+r+','+g+','+b+',.9)');gr.addColorStop(1,'rgba('+r+','+g+','+b+',0)');x.fillStyle=gr;x.fillRect(0,0,128,128);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t}
+
+/* =====================================================
+   2. MONITORS IN FRONT OF HOST AND GUEST
+   ===================================================== */
+/* hide the old monitors that stood at the sides */
+sc.traverse(o=>{
+ if(!o.isMesh||!o.geometry||o.geometry.type!=='BoxGeometry')return;
+ const p=o.geometry.parameters;
+ if(Math.abs(p.width-1.7)<.01&&Math.abs(p.height-1.1)<.01&&Math.abs(p.depth-.12)<.01)o.visible=false;
+ if(Math.abs(p.width-.3)<.01&&Math.abs(p.height-.5)<.01&&Math.abs(p.depth-.3)<.01&&Math.abs(Math.abs(o.position.x)-6.6)<.02&&Math.abs(o.position.y-1.8)<.02)o.visible=false;
+});
+const MON_W=2.1,MON_H=1.2,dark=M('#15171f',6);
+function monitor(x,ry,col,gc){
+ const g=new T.Group();g.position.set(x,1.62,-1.95);g.rotation.y=ry;sc.add(g);
+ const tl=new T.Group();tl.rotation.x=-TILT;g.add(tl);
+ B(MON_W+.2,MON_H+.2,.1,dark,0,MON_H/2,-.06,tl);
+ const cv=document.createElement('canvas');cv.width=640;cv.height=366;
+ const tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=8;
+ const sm=new T.Mesh(new T.PlaneGeometry(MON_W,MON_H),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
+ sm.position.set(0,MON_H/2,.002);tl.add(sm);
+ const lip=B(MON_W+.2,.05,.12,BM(col),0,.02,-.04,tl);lip.material.toneMapped=false;
+ B(1.1,.06,.7,dark,0,.03,-.45,g);B(.12,.55,.12,dark,0,.3,-.55,g);
+ const sp=new T.Sprite(new T.SpriteMaterial({map:glowTex(gc[0],gc[1],gc[2]),blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:.55}));
+ sp.scale.set(3.6,1.7,1);sp.position.set(x,1.95,-1.5);sc.add(sp);
+ return {cv:cv,tex:tex};
+}
+const monH=monitor(-4.3,.28,0xff6a3a,[255,110,60]),monG=monitor(4.3,-.28,0x4ad8ff,[60,170,255]);
+
+/* wall TV: glowing neon frame */
+const neon=[[14.4,.14,0,3.12],[14.4,.14,0,-3.12],[.14,6.38,-7.12,0],[.14,6.38,7.12,0]].map(a=>{const m=B(a[0],a[1],.1,BM(0xffb703),a[2],5.2+a[3],-13.48);m.material.toneMapped=false;return m});
+
+/* floating dust, glossy stage sheen */
+let dustPts=null,dustBase=null;
+if(DUST){
+ const N=120,pos=new Float32Array(N*3);dustBase=[];
+ for(let i=0;i<N;i++){const b=[-12+Math.random()*24,.6+Math.random()*9,-12+Math.random()*17,Math.random()*6];dustBase.push(b);pos[i*3]=b[0];pos[i*3+1]=b[1];pos[i*3+2]=b[2]}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
+ dustPts=new T.Points(geo,new T.PointsMaterial({color:0xffe3b0,size:.2,map:glowTex(255,230,190),transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false}));
+ dustPts.frustumCulled=false;sc.add(dustPts);
+}
+const shc=document.createElement('canvas');shc.width=256;shc.height=128;
+{const x=shc.getContext('2d');x.clearRect(0,0,256,128);x.rotate(-.5);for(let i=0;i<8;i++){const gr=x.createLinearGradient(i*50-60,0,i*50-30,0);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.5,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(i*50-60,-80,30,300)}}
+const sht=new T.CanvasTexture(shc);sht.wrapS=sht.wrapT=T.RepeatWrapping;sht.repeat.set(2,1);
+const sheen=new T.Mesh(new T.PlaneGeometry(21,9),new T.MeshBasicMaterial({map:sht,transparent:true,opacity:.35,blending:T.AdditiveBlending,depthWrite:false}));
+sheen.rotation.x=-Math.PI/2;sheen.position.set(0,.05,-6.5);sc.add(sheen);
+
+/* =====================================================
+   3. SCREEN CONTENT: monitors + wall TV show the live question
+   ===================================================== */
+let qOn=false,tvWhy='',hadCorrect=false,lastSig='';
+const F1="'Press Start 2P',monospace",F2="Rajdhani,sans-serif";
+function wrapT(g,s,mw){const w=String(s).split(' '),L=[];let c='';w.forEach(x=>{const t=c?c+' '+x:x;if(g.measureText(t).width>mw&&c){L.push(c);c=x}else c=t});if(c)L.push(c);return L}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function optState(i){const b=$('btn-opt-'+i);if(!b)return'n';if(b.style.visibility==='hidden')return'x';const c=b.classList;return c.contains('correct')?'c':c.contains('wrong')?'w':c.contains('locked')?'l':c.contains('revealed')?'r':'n'}
+function card(g,W,H,mode){
+ const u=H/366;
+ const bg=g.createLinearGradient(0,0,0,H);
+ if(mode==='host'){bg.addColorStop(0,'#2b0d10');bg.addColorStop(1,'#12060a')}else{bg.addColorStop(0,'#0c2a5c');bg.addColorStop(1,'#050b1c')}
+ g.fillStyle=bg;g.fillRect(0,0,W,H);
+ g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=1;
+ for(let x=0;x<W;x+=28*u){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}
+ for(let y=0;y<H;y+=28*u){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ const tx=(s,x,y,font,col,al)=>{g.font=font;g.textAlign=al||'left';g.textBaseline='middle';g.fillStyle=col;g.fillText(s,x,y)};
+ if(!(qOn&&currentQ)){
+  tx('WHO WANTS TO BE A',W/2,H*.28,14*u+'px '+F1,'#cfe6ff','center');
+  tx('MINECRAFT',W/2,H*.46,34*u+'px '+F1,'#ffb703','center');
+  tx('LEGEND',W/2,H*.64,34*u+'px '+F1,'#4ade80','center');
+  tx(mode==='host'?'HOST MONITOR':String(username).toUpperCase(),W/2,H*.84,12*u+'px '+F1,mode==='host'?'#ff9a6a':'#4ad8ff','center');
+  return}
+ const pad=16*u,Wd=W-2*pad,ans=currentQ.ans;
+ tx(mode==='host'?'HOST CARD':mode==='guest'?String(username).toUpperCase():'QUESTION '+(currentQuestionIdx+1)+' / 15',pad,26*u,11*u+'px '+F1,mode==='host'?'#ff9a6a':'#9ad7ff');
+ tx(fmt(prize(currentQuestionIdx)),W-pad,26*u,13*u+'px '+F1,'#ffb703','right');
+ if(mode!=='host'){const ts=timerSeconds;rr(g,W/2-46*u,8*u,92*u,36*u,10*u);g.fillStyle='rgba(0,0,0,.7)';g.fill();g.strokeStyle=ts<=7?'#ff4d4d':'#7cfc9a';g.lineWidth=3*u;g.stroke();tx(String(ts),W/2,26*u,17*u+'px '+F1,ts<=7?'#ff4d4d':'#7cfc9a','center')}
+ else tx('LEVEL '+level,W/2,26*u,11*u+'px '+F1,'#cfe6ff','center');
+ rr(g,pad,54*u,Wd,112*u,14*u);g.fillStyle='rgba(0,0,0,.55)';g.fill();g.strokeStyle='#2ec4ff';g.lineWidth=3*u;g.stroke();
+ let N=40*u,L;
+ for(;N>14*u;N-=2*u){g.font='700 '+N+'px '+F2;L=wrapT(g,currentQ.q,Wd-28*u);if(L.length*N*1.12<=100*u)break}
+ const y0=54*u+56*u-(L.length-1)*N*.56;
+ L.forEach((s,i)=>tx(s,W/2,y0+i*N*1.12,'700 '+N+'px '+F2,'#fff','center'));
+ const gap=12*u,oy=180*u,oh=(H-oy-pad-gap)/2,ow=(Wd-gap)/2;
+ for(let i=0;i<4;i++){
+  const x=pad+(i%2)*(ow+gap),y=oy+(i>>1)*(oh+gap),s=optState(i),show=mode==='host'||s!=='n';
+  let fill='rgba(10,24,52,.92)',stroke='#2ec4ff',tc='#fff';
+  if(s==='l'){fill='#6b4a00';stroke='#ffb703'}else if(s==='c'){fill='#0f6b3a';stroke='#4ade80'}else if(s==='w'){fill='#6b1018';stroke='#ff4d5a'}
+  else if(s==='x'){fill='rgba(30,30,30,.6)';stroke='#444';tc='#666'}else if(!show){fill='rgba(10,24,52,.4)';stroke='#1a3a5a'}
+  const isAns=mode==='host'&&i===ans&&s!=='x';
+  if(isAns&&s!=='c'){stroke='#4ade80'}
+  rr(g,x,y,ow,oh,12*u);g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=(isAns?4:3)*u;if(isAns)g.setLineDash([10*u,6*u]);g.stroke();g.setLineDash([]);
+  g.beginPath();g.arc(x+24*u,y+oh/2,15*u,0,6.283);g.fillStyle='rgba(0,0,0,.55)';g.fill();
+  tx('ABCD'[i],x+24*u,y+oh/2+1*u,13*u+'px '+F1,'#ffb703','center');
+  if(show){let n=26*u;const t=String(currentQ.opts[i]);for(;n>11*u;n-=2*u){g.font='700 '+n+'px '+F2;if(g.measureText(t).width<=ow-90*u)break}
+   tx(t,x+46*u,y+oh/2,'700 '+n+'px '+F2,tc,'left')}
+  if(isAns)tx('\u2713',x+ow-24*u,y+oh/2,22*u+'px '+F2,'#4ade80','center');
+ }
+}
+/* wall TV: our own screen, only while a question is on */
+const tvC=document.createElement('canvas');tvC.width=896;tvC.height=390;
+const tvTex=new T.CanvasTexture(tvC);tvTex.encoding=T.sRGBEncoding;let tvOrig=null;
+function tvSync(){
+ const m=SCR.material,showOn=!!document.querySelector('#mc-show.on')||window.__mcBreak;
+ if(qOn&&currentQ&&!showOn){card(tvC.getContext('2d'),896,390,'tv');tvTex.needsUpdate=true;
+  if(m.map!==tvTex){if(!tvOrig)tvOrig=m.map;m.map=tvTex;m.needsUpdate=true}}
+ else if(m.map===tvTex&&tvOrig){m.map=tvOrig;m.needsUpdate=true}
+}
+function sync(){
+ const vg=$('view-game');if(!vg||!vg.classList.contains('active')||document.hidden)return;
+ /* camera to the wall screen when the answer is revealed */
+ const cor=document.querySelector('.opt-btn.correct'),wr=document.querySelector('.opt-btn.wrong');
+ if(cor&&!hadCorrect){hadCorrect=true;if(!wr&&!segOn&&!M3.busy&&Math.random()<TV_REVEAL_CHANCE){setCam('tv');tvWhy='r';setTimeout(()=>{if(ov.mode==='tv'&&tvWhy==='r')ov.mode=null},2800)}}
+ if(!cor)hadCorrect=false;
+ const sig=[qOn?1:0,currentQ&&currentQ.q,[0,1,2,3].map(optState).join(''),timerSeconds,currentQuestionIdx,level,username].join('|');
+ if(sig!==lastSig){lastSig=sig;
+  card(monH.cv.getContext('2d'),640,366,'host');monH.tex.needsUpdate=true;
+  card(monG.cv.getContext('2d'),640,366,'guest');monG.tex.needsUpdate=true}
+ tvSync();
+}
+setInterval(()=>{try{sync()}catch(e){}},200);
+
+/* =====================================================
+   4. CAMERA OVERRIDE (wall screen + audience shots)
+   ===================================================== */
+const ov={mode:null,last:null,k:0,snap:false,p:V(0,3.5,-2.6),l:V(0,1.9,4.5),f:76,cp:V(0,3.5,-2.6),cl:V(0,1.9,4.5),cf:76};
+function setCam(mode,p,l,f){if(ov.k<.05||!ov.mode)ov.snap=true;ov.mode=mode;if(p){ov.p.copy(p);ov.l.copy(l);ov.f=f}}
+const camBoth=()=>setCam('aud',V(0,3.5,-2.6),V(0,1.9,4.5),78);
+const camSide=sd=>setCam('aud',V(sd*2.4,3.1,-2.4),V(sd*7.4,2.0,4.3),52);
+const camMem=a=>{const p=a.g.position;setCam('aud',V(p.x*.4,2.9,-1.6),V(p.x,a.y+1.95,p.z),30)};
+const dir=V(0,0,0),lk=V(0,0,0),tp=V(0,0,0),tl=V(0,0,0);
+function camOverride(){
+ if(M3.busy&&ov.mode)ov.mode=null;
+ ov.k+=((ov.mode?1:0)-ov.k)*.085;
+ if(ov.k<.004)return;
+ const md=ov.mode||ov.last;if(ov.mode)ov.last=ov.mode;
+ let tf;
+ if(md==='tv'){const vf=48*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*cam.aspect),d=Math.max(7.6/Math.tan(hf/2),3.4/Math.tan(vf/2));tp.set(0,5.2,-13.55+d);tl.set(0,5.2,-13.55);tf=48}
+ else{tp.copy(ov.p);tl.copy(ov.l);tf=ov.f}
+ if(ov.snap){ov.cp.copy(tp);ov.cl.copy(tl);ov.cf=tf;ov.snap=false}
+ ov.cp.lerp(tp,.09);ov.cl.lerp(tl,.09);ov.cf+=(tf-ov.cf)*.09;
+ const e=ss(ov.k);
+ cam.getWorldDirection(dir);lk.copy(cam.position).addScaledVector(dir,10);
+ cam.position.lerp(ov.cp,e);lk.lerp(ov.cl,e);cam.lookAt(lk);
+ const nf=cam.fov+(ov.cf-cam.fov)*e;
+ if(Math.abs(nf-cam.fov)>.02){cam.fov=nf;cam.updateProjectionMatrix()}
+}
+
+/* =====================================================
+   5. THE AUDIENCE: names, raised hands, voices
+   ===================================================== */
+const NA=["Creeper","Diamond","Nether","Pixel","Lava","Stone","Emerald","Redstone","Obsidian","Block","Axolotl","Golden","Wither","Ender","Piggy","Mob","Cave","Sky","Panda","Foxy","Beacon","Quartz","Cobble","Slime","Trident","Elytra"],
+      NB=["King","Dora","Ninja","Paxton","Llama","Sage","Emi","Rex","Tilly","Owen","Buddy","Anna","Gabe","Wendy","Eli","Max","Zoe","Jay","Mia","Leo"];
+AUD.forEach((a,i)=>{a.i=i;a.n=NA[i%NA.length]+NB[(i*3+5)%NB.length]});
+const nm=a=>a.n.replace(/([a-z])([A-Z])/g,'$1 $2');
+const hasArms=a=>a.arms.length===2;
+const hand=AUD.map(()=>({v:0,t:0,j:1,ph:Math.random()*6}));
+const raise=list=>list.forEach(i=>{hand[i].t=1;hand[i].j=Math.random()<.7?1:0});
+const lowerAll=()=>hand.forEach(h=>h.t=0);
+let speakingM=null,picked=null,pickT=0;
+/* label above the chosen member + a light on them */
+const lc=document.createElement('canvas');lc.width=512;lc.height=128;
+const ltex=new T.CanvasTexture(lc);ltex.encoding=T.sRGBEncoding;
+const label=new T.Sprite(new T.SpriteMaterial({map:ltex,transparent:true,depthTest:false}));label.scale.set(2.8,.7,1);label.renderOrder=10;label.visible=false;sc.add(label);
+const pickL=new T.PointLight(0xffe2b0,0,12);sc.add(pickL);
+const audFill=new T.PointLight(0xfff0d8,0,26);audFill.position.set(0,5.5,.5);sc.add(audFill);
+function pickMember(a){picked=a;pickT=1.4;pickL.position.set(a.g.position.x,a.y+3.2,a.g.position.z-1.6);
+ const g=lc.getContext('2d');g.clearRect(0,0,512,128);g.fillStyle='rgba(0,0,0,.82)';g.fillRect(0,20,512,88);g.strokeStyle='#ffb703';g.lineWidth=6;g.strokeRect(3,23,506,82);
+ g.textAlign='center';g.fillStyle='#4ad8ff';g.font='bold 22px monospace';g.fillText('AUDIENCE',256,52);g.fillStyle='#ffb703';g.font='bold 36px monospace';g.fillText(a.n,256,92);
+ ltex.needsUpdate=true;label.position.set(a.g.position.x,a.y+3.35,a.g.position.z-.2);label.visible=true}
+function unpick(){picked=null;pickT=0;label.visible=false}
+/* every audience member gets his own voice */
+function audVoice(m){const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;let host=null;try{host=getVoice()}catch(e){}const pool=vs.filter(v=>!host||v.name!==host.name),src=pool.length?pool:vs;return src[hash(m.n)%src.length]}
+function audSay(m,text,done){
+ const seq=++speechSeq;try{speechSynthesis.cancel()}catch(e){}try{hostStop()}catch(e){}
+ let fin=false,wd=null;
+ const end=()=>{if(fin)return;fin=true;clearTimeout(wd);if(speakingM===m)speakingM=null;if(seq===speechSeq&&done)done()};
+ wd=setTimeout(end,text.length*130+4000);speakingM=m;
+ let off=false;try{off=muted}catch(e){}
+ if(off||!window.speechSynthesis){clearTimeout(wd);wd=setTimeout(end,Math.min(3500,text.length*55));return}
+ const u=new SpeechSynthesisUtterance(text.replace(/\$([\d,]+)/g,(a,n)=>n.replace(/,/g,'')+' dollars'));
+ const v=audVoice(m);if(v){u.voice=v;u.lang=v.lang}
+ u.pitch=.75+(hash(m.n)%80)/100;u.rate=Math.min(1.5,(typeof voiceRate==='number'?voiceRate:1)*1.04);
+ u.onend=end;u.onerror=end;
+ window.__lipWho='aud';try{speechSynthesis.speak(u)}finally{window.__lipWho=null}
+}
+function animAudience(t){
+ AUD.forEach((a,i)=>{const h=hand[i];h.v+=(h.t-h.v)*.13;
+  if(h.v>.015&&hasArms(a)){const m=a.arms[h.j];m.rotation.x+=(-3.05-m.rotation.x)*h.v;m.rotation.z=(h.j?1:-1)*(.1+Math.sin(t*8+h.ph)*.2)*h.v;a.g.position.y+=Math.abs(Math.sin(t*5+h.ph))*.07*h.v}
+  const hd=a.g.children[0];if(hd)hd.position.y=(speakingM===a)?1.6+Math.abs(Math.sin(t*14))*.07:1.6});
+ pickL.intensity+=(pickT-pickL.intensity)*.1;
+ audFill.intensity=1.1*(ov.mode==='aud'?ss(ov.k):0);
+}
+
+/* =====================================================
+   6. AUDIENCE ROUNDS: scripts
+   ===================================================== */
+/* --- quiz questions for the audience (q|right|wrong|wrong|wrong) --- */
+const AQ=`Which mob explodes when it gets close to you?|Creeper|Zombie|Skeleton|Spider
+Which of these does a chicken drop?|Feather|Wool|Leather|Gunpowder
+What colour is a diamond in Minecraft?|Light blue|Red|Yellow|Purple
+How many hearts does a player start with?|10|5|20|3
+What do you use to light a Nether portal?|Flint and Steel|A torch|A snowball|A sword
+Which animal gives you wool?|Sheep|Cow|Pig|Horse
+What do you get when you use a bucket on a cow?|Milk|Water|Honey|Juice
+Which block do you need to sleep?|Bed|Chest|Furnace|Anvil
+Which tool is best for chopping wood?|Axe|Shovel|Hoe|Fishing rod
+Which mob hisses before it explodes?|Creeper|Ghast|Blaze|Slime
+Which dimension does the Ender Dragon live in?|The End|The Nether|The Overworld|The Aether
+What do bees make?|Honey|Milk|Wool|Sugar
+What do you craft with nine diamonds?|Diamond Block|Diamond Sword|Beacon|Anvil
+Which mob can teleport?|Enderman|Zombie|Pig|Villager
+What do villagers trade with?|Emeralds|Rubies|Sapphires|Amethysts
+What happens to a Zombie in sunlight?|It burns|It sleeps|It heals|It grows
+What is the name of the default male skin?|Steve|Alex|Notch|Jeb
+How many legs does a Spider have?|8|6|4|10
+What colour is Redstone dust?|Red|Blue|Green|Yellow
+What do you get from smelting sand?|Glass|Stone|Clay|Brick
+What do you feed a Wolf to tame it?|Bones|Carrots|Wheat|Fish
+Which animal can you ride with a saddle and a carrot on a stick?|Pig|Cow|Sheep|Chicken
+Which mob can drop a Trident?|Drowned|Zombie|Guardian|Squid
+What do you craft from four sand and five gunpowder?|TNT|Fire Charge|Firework|Cake
+What does a compass point to by default?|Your spawn point|North|The nearest village|The nearest player
+What helmet helps you breathe a little longer underwater?|Turtle Shell|Gold Helmet|Elytra|Shield
+How long is one Minecraft day in real minutes?|20|10|30|60
+Which planet is known as the Red Planet?|Mars|Venus|Mercury|Neptune
+How many colours are in a rainbow?|7|5|6|8
+Which animal is the tallest in the world?|Giraffe|Elephant|Horse|Camel
+Which is the largest ocean on Earth?|Pacific|Atlantic|Indian|Arctic
+Which gas do plants take in from the air?|Carbon dioxide|Oxygen|Helium|Nitrogen
+Which is the biggest planet in our solar system?|Jupiter|Saturn|Earth|Mars
+How many sides does a hexagon have?|6|5|8|7
+What is the capital of France?|Paris|Rome|Madrid|Berlin
+How many continents are there?|7|5|6|8
+What do we call frozen water?|Ice|Steam|Fog|Dew
+What is the hardest natural material?|Diamond|Gold|Iron|Quartz
+Which animal is called the king of the jungle?|Lion|Tiger|Bear|Wolf
+In which country are the pyramids of Giza?|Egypt|India|Mexico|Peru
+How many players does a football team have on the pitch?|11|9|10|12
+Which animal says moo?|Cow|Pig|Sheep|Horse
+What is the opposite of hot?|Cold|Warm|Wet|Dry
+How many days are in a leap year?|366|365|364|360
+What colour do you get when you mix blue and yellow?|Green|Purple|Orange|Brown
+Which month comes after March?|April|May|February|June`
+ .split('\n').map(l=>{const p=l.split('|');return{q:p[0],c:p[1],w:p.slice(2)}});
+const PP=["Hands up if a Creeper has ever blown up your house!","Hands up if you have fallen into lava at least once!","Hands up if you have ever lost your best diamond pickaxe!","Hands up if your first house was made of dirt!","Hands up if you have a pet wolf or cat in your world!","Hands up if you play Minecraft with your family!","Hands up if you have found diamonds on your very first day!","Hands up if the Warden has ever scared you!","Hands up if you have defeated the Ender Dragon!","Hands up if you prefer building over fighting!","Hands up if you have ever got lost in a cave!","Hands up if you love redstone machines!","Hands up if you have ever tamed a horse!","Hands up if you mostly play on weekends!","Hands up if you are watching this show with friends!","Hands up if you think you could beat our contestant!","Hands up if you punched a tree first, like everyone does!","Hands up if you have ever trapped a villager in a hole!","Hands up if your favourite mob is the axolotl!","Hands up if you have ever run away from an Enderman!","Hands up if you like cake, in the game or in real life!","Hands up if you have ever built a giant statue!","Hands up if you have been scared of the dark in a cave!","Hands up if you have ever blown up your own stuff with TNT!"];
+const QI=["Ladies and gentlemen, time for a quick question for our wonderful audience!","While our contestant catches a breath, let us test the audience!","Audience, wake up your brains! I have a question for you!","Let us turn the cameras to you, dear audience. Question time!","Everybody in the audience, you are about to become contestants!","A little audience challenge, coming up!","Let us see how smart our audience really is tonight!","Audience, are you ready? I have a quick one for you!"];
+const QQ=["Here is the question. {q}","Listen carefully. {q}","Ready? {q}","Here we go. {q}","The question is this. {q}"];
+const QH=["Hands up if you know the answer!","Raise your hand if you think you know it!","Quick, show me your hands!","Hands up, please! Do not be shy!","Who knows it? Let me see those hands!"];
+const QP=["Yes, you! {n}!","I can see you, {n}! Go ahead!","{n}, you look very sure! Let us hear it!","Our brave volunteer is {n}! Over to you!","{n}, the floor is yours!"];
+const QAC=["I am sure it is {a}!","Easy! It is {a}!","That is {a}, for sure.","My answer is {a}!","I know this one! {a}!"];
+const QAU=["Hmm, I think it is {a}?","I am not sure, but I will say {a}.","My guess is {a}. Please be nice to me!","Let me think... {a}? Yes, {a}!","Maybe {a}? I hope so!"];
+const QRC=["Correct! That is absolutely right! A big hand for {n}!","Yes! Brilliant, {n}! Give them a round of applause!","Spot on! The audience may be smarter than the contestant tonight!","Perfect! {n} wins our imaginary golden pickaxe!","Right answer! What a legend you are, {n}!"];
+const QRW=["Oh, so close, but no. The right answer is {c}.","Nice try, {n}! The correct answer is {c}.","Oh dear, not this time. It is {c}.","Brave guess! But the answer is {c}.","Not quite, {n}. It was {c}."];
+const QTC=["Yes! Thank you, everybody!","I cannot believe I got it right!","My family is going to be so proud!","That was so much fun!"];
+const QTW=["Aww. Next time!","I was so sure! Oh well.","Thank you anyway! That was fun!","So close! I will study harder."];
+const QGC=["Wow, this audience is good. Now I am nervous!","Well done! Maybe I should have asked them for help.","I knew that one too. Almost."];
+const QGW=["Do not worry, I would have missed that one too.","That was a tough one! Good try!","Brave answer! I am proud of you."];
+const OUT=["Thank you, audience! Back to the game!","That was fun! Now, back to our contestant.","Lovely! Now let us climb the ladder again.","Great energy, everyone! Back to the show.","You are the best audience ever! Let us continue."];
+const POI=["Let us have a show of hands!","Quick poll, audience!","Ladies and gentlemen, be honest!","Time for a little confession, audience!","I want to see some hands!"];
+const POR={few:["Only a few brave hands! I like the honesty.","I see a few hands, and a lot of people pretending!","Not many hands. Interesting!"],some:["A good number of hands up!","About half the room! I knew it.","Quite a few of you, I see!"],most:["Wow, almost everyone! I knew I was not alone.","Look at all those hands! This audience is very honest!","Nearly the whole room! That is a lot of hands."],all:["Every single hand! Amazing!","Unanimous! I love this audience.","Not one hand is down! Incredible!"]};
+const POY=["{n}, your hand is very high! Tell us more!","{n}, I see you waving! What is your story?","{n}, you look very proud! Go ahead!"];
+const POA=["Guilty!","Every single day!","More than once, sadly!","Guilty as charged!","And I would do it again!","It was not my fault, I swear!","Proud of it!","My whole family has done it!"];
+const POG=["Ha ha, I have done that too!","Now I feel better about myself.","I am putting my hand up as well, secretly.","Same, same!"];
+const TOP=[
+ {q:["{n}, where are you watching from tonight?","{n}, you came a long way, I think. Where are you from?","Tell us, {n}, which city are you from?"],a:["I am from the biggest village you have ever seen, and I brought my whole family!","I came all the way from the Nether! Well, almost, I took a bus.","I am from a tiny town, and this is my first big show!","From the Overworld, near the cherry grove. It is very pretty there!","I travelled six hours to be here, and it is worth every minute!","From right around the corner, so I walked here with my sandwiches."],r:["Wow, what a journey! Welcome!","Lovely! We are so happy you made it.","That is dedication! Give them a hand, everybody.","Fantastic! You win the best traveller badge.","Welcome to the show! Have a great time."]},
+ {q:["{n}, what is your favourite mob?","If you could take one mob home, {n}, which one?","{n}, quick, favourite mob in the game!"],a:["The axolotl! It is tiny, cute, and it helps in fights.","The wolf, because he is loyal and never leaves my side.","The Enderman! It is scary, but also very cool.","A parrot! It dances, and it never complains.","The cat, because it scares away creepers!","The panda, because it eats bamboo and sleeps all day. That is my dream."],r:["Excellent taste!","I could not agree more.","Ha ha! Brave choice.","Great answer, very wise!","Now I want one too."]},
+ {q:["{n}, what is the first thing you build in a new world?","Tell us, {n}, what is your first build?","{n}, dirt house or tree house?"],a:["A tiny dirt house, and then I dig down for diamonds.","A crafting table and a very ugly wooden shelter.","A hole in the ground with a door. Safe and sound!","A treehouse! I love to sleep up high.","A small farm, because I always get hungry.","A giant sign saying hello to my friends."],r:["Classic! Every legend starts small.","Smart! Safety first.","Great plan, and the zombies will never find you.","Ha ha, I love it!","What a start! I would visit your house."]},
+ {q:["{n}, tell us your funniest Minecraft fail!","{n}, what is your most embarrassing moment in Minecraft?","Be honest, {n}. What went wrong in your last adventure?"],a:["I jumped into lava with all my diamonds. Not my best day.","I hit my own wolf by accident, and he did not talk to me for a week.","I built a huge castle, and then I forgot where it was.","I lit TNT and stood right next to it. Never again!","A creeper followed me home, and then he followed me into my house.","I tried to sleep in the Nether. My bed went boom."],r:["Oh no! We have all been there.","Ha ha ha! That is a classic.","Painful, but a great story.","That is why I always carry a water bucket.","Thank you for sharing. You are very brave."]},
+ {q:["{n}, what is your favourite food, in the game or in real life?","Cake, steak or pumpkin pie, {n}? Pick one!","{n}, what was for breakfast today?"],a:["Pancakes with honey. They give me brain power!","Cake! Every victory deserves cake.","Pizza! I know it is not in the game, but it should be.","Cooked steak, simple and strong.","Baked potatoes, they are always there when I need them.","Chocolate cookies. Sorry, I am not very healthy."],r:["Now I am hungry!","A champion's breakfast!","Great choice, I would trade emeralds for that.","I support that decision completely.","Delicious! Brain power confirmed."]},
+ {q:["{n}, how do you survive the first night?","What do you do when the night comes, {n}?","{n}, caves or bed at night?"],a:["I hide in a hole and block the entrance. It never fails.","I mine all night, because underground it is always daytime.","I light up everything with torches, and then I sleep.","I fight the zombies, because I like a challenge.","I stay up too late, and then the phantoms visit me.","I fish at the beach. The night is very peaceful there."],r:["Smart!","Very brave!","Torches everywhere, the secret to a good night.","Ha ha, do not stay up too late.","Beautiful, and peaceful. I love it."]},
+ {q:["{n}, who do you play Minecraft with?","Tell me, {n}, do you play alone or with friends?","{n}, who is your best teammate?"],a:["With my brother, but he is terrible at mining.","With my best friend. We share everything, even diamonds.","With my family! My mom builds, and my dad gets lost.","Mostly alone, but I join a big server on weekends.","With my cousin. He carries all the food.","My dog sits next to me, and he is a great teammate."],r:["Teamwork makes the dream work!","That is wonderful.","Ha ha! Every team needs a funny one.","A family of legends!","The dog is the best teammate, no doubt."]},
+ {q:["{n}, where would you build your dream house?","Treehouse, underwater base or mountain castle, {n}?","Describe your dream base in one sentence, {n}."],a:["A castle on the highest mountain, with a huge farm.","An underwater base with glass walls, and fish everywhere.","A treehouse in the jungle with rope bridges.","A hidden underground base with a library and a pool.","A floating island in the sky. No zombies allowed!","A cosy cabin next to a waterfall."],r:["That sounds amazing! Save me a room.","I would visit every weekend.","Perfect! No zombies is a strong selling point.","Great imagination!","I want the secret library!"]},
+ {q:["{n}, what is the scariest mob for you?","Which mob makes your heart jump, {n}?","{n}, be honest, what is your biggest fear in the game?"],a:["The creeper! That hiss behind me is terrifying.","The Warden. I hold my breath when I hear it.","Phantoms! They always show up when I stay up late.","The ghast. That scream in the Nether gives me goosebumps.","Skeletons from far away. They never miss!","The Enderman, because it teleports behind me."],r:["Oh yes, that hiss is unforgettable.","Totally fair. Stay brave out there.","Great, now I am scared too.","We all have a fear. That is what makes us legends.","Ha ha, you are not alone."]},
+ {q:["If one Minecraft thing came to real life tomorrow, {n}, what would it be?","{n}, what would you do with a real diamond pickaxe?"],a:["Elytra! I would fly to school every day.","A portal to the Nether, just for five minutes.","A bed that heals me instantly. Perfect for Mondays!","Slime blocks, so I can bounce around the house.","A tamed wolf. I would never be lonely again.","Glowstone, so I never need a lamp again."],r:["Great wish! Mondays would be so much better.","What a wonderful idea.","I would be your passenger!","That would be so much fun, and so many bruises!","A bright idea, literally!"]},
+ {q:["{n}, what do you want to be when you grow up?","{n}, what do you do outside of Minecraft?"],a:["A game developer! I want to make my own game one day.","A chef. I will cook a real cake, not a block one.","An astronaut. I want to build a base on the moon.","A doctor. Every team needs a healer.","I draw comics about creepers, and I post them online.","I play football, and I score more goals than I mine diamonds."],r:["What a dream! We will watch you.","Brilliant! Work hard, and you will get there.","Fantastic. The world needs people like you.","Ha ha, a creeper comic! I would read that.","That is great! Keep practising."]},
+ {q:["{n}, what is your favourite moment in the game?","What is the best feeling in Minecraft, {n}?"],a:["Finding my first diamonds. I screamed so loud!","Defeating the Ender Dragon. It took me five tries.","Building something and then showing it to my friends.","Seeing a sunrise after a long night underground.","Taming my first wolf. He followed me everywhere.","Finishing my first Nether portal. Pure magic!"],r:["That is such a good feeling!","Goosebumps! I love that.","What a moment!","Yes! That is the Minecraft magic.","Thank you for sharing that."]},
+ {q:["{n}, do you have any advice for our contestant?","{n}, what would you tell our contestant right now?"],a:["Stay calm and breathe. You are doing great!","Trust your first feeling. It is usually right.","Use your lifelines before it is too late!","Do not rush. Read every answer twice.","You can do it! The whole audience believes in you.","Think like a villager. Hmm hmm, then pick!"],r:["Wise words from the audience!","Good advice! Did you hear that, {u}?","Thank you, {n}! Very kind."],g:["Thank you so much! That helps a lot.","I will keep that in mind, thank you!","You are all so kind. Let us do this!","Thank you! My legs are shaking, but I am ready."]}
+];
+const CHI=["Let us chat with our audience for a moment.","I would love to hear from our audience!","Let us see who is out there tonight.","Our audience has been so quiet. Let us change that!","Time to say hello to the people in the seats!"];
+const ASK=[
+ {q:"{u}, what will you do with the money if you win?",a:["I will buy a big surprise for my family, and a huge cake for everyone!","I will save most of it, and buy a new game for my friends.","I will build a real house, shaped like a creeper!","Everyone in this room gets a cookie. That is my plan."],r:["What a kind heart!","Smart and generous. I like it.","A creeper house, I would visit!","Cookies for all! The audience is happy."]},
+ {q:"{u}, are you nervous right now?",a:["Very nervous! My hands are shaking, but I am having fun.","A little, but the audience makes me feel strong.","Not at all! Okay, maybe a little. Okay, very nervous.","Only my knees are nervous. The rest of me is brave."],r:["That is honest, and brave.","You are doing great!","Ha ha, we can all see it, and we love it.","Brave knees, brave legend!"]},
+ {q:"{u}, what is your plan for the next question?",a:["Read slowly, think twice, and trust my gut.","Remove the silly answers first, then pick.","I try to remember what I saw in my own world.","No plan. Pure Minecraft magic!"],r:["A solid plan.","Professional thinking!","Ha ha, magic is a plan too!","I like it."]},
+ {q:"{u}, how long have you been playing Minecraft?",a:["Since I was very small. I built my first house when I was six.","About three years, and I still find new things every week.","Forever! I started on the first day.","Just since last year, but I learn fast."],r:["Great experience!","That is a lot of blocks!","A real veteran.","A fast learner. I like that."]},
+ {q:"{u}, can I have a diamond if you win?",a:["Of course! You get the first one, and a pickaxe too.","Maybe half a diamond. I need the other half for my armour.","Only if you share your sandwich with me.","Sure! Everybody gets a diamond tonight."],r:["Very generous!","Ha ha, fair trade!","Sandwich diplomacy!","I hope the audience heard that."]},
+ {q:"{u}, which lifeline is your favourite?",a:["The audience, because you are so smart!","Phone a friend. My friend knows everything.","Fifty fifty. I love when two answers disappear.","I like all three, but I want to keep them for later."],r:["The audience is blushing!","A good friend is priceless.","Classic choice.","Smart player, saving for later."]},
+ {q:"{u}, what is your favourite mob?",a:["The axolotl. Tiny, cute and secretly dangerous.","The wolf. Loyal, and he follows me everywhere.","The villager. Hmm hmm hmm!","The cat, because creepers are scared of it."],r:["Great choice!","Hmm hmm, indeed!","Cats are the real bosses.","Excellent taste."]}
+];
+const ASI=["The audience has a question for our contestant!","I see a hand up! The audience would like to ask something.","Somebody in the audience is dying to ask you a question, {u}!","Let us hear a question from the audience!"];
+
+/* --- segment runner --- */
+let tok=0,segOn=false;
+function capShow(w,t,m){let c=$('aud-cap');const host=$('studio-stage-container');if(!c&&host){c=document.createElement('div');c.id='aud-cap';host.appendChild(c)}if(!c)return;
+ const who=w==='h'?'HOST SIDDHARTHA':w==='g'?String(username).toUpperCase():(m?m.n.toUpperCase()+' \u00B7 AUDIENCE':'AUDIENCE');
+ c.innerHTML='<b style="color:'+(w==='h'?'#ffb703':w==='g'?'#4ad8ff':'#ff4ad8')+'">'+esc(who)+'</b>'+esc(t);c.style.display='block'}
+function capHide(){const c=$('aud-cap');if(c)c.style.display='none'}
+const rel=()=>{if(ov.mode==='aud')ov.mode=null;lowerAll();unpick()};
+function stopSeg(){tok++;segOn=false;rel();speakingM=null;capHide();const b=$('mc-skipaud');if(b)b.remove()}
+function runSeg(steps,next){
+ const t=++tok;segOn=true;
+ const b=document.createElement('button');b.id='mc-skipaud';b.textContent='SKIP AUDIENCE \u25B6';
+ b.onclick=()=>{if(t!==tok)return;try{stopSpeech()}catch(e){}stopSeg();next()};document.body.appendChild(b);
+ let i=0;
+ (function nx(){
+  if(t!==tok)return;
+  if(i>=steps.length){stopSeg();return next()}
+  const s=steps[i++];
+  if(s.f)try{s.f()}catch(e){}
+  if(!s.t){capHide();return setTimeout(nx,s.d||800)}
+  const go=()=>setTimeout(nx,s.d||220);
+  capShow(s.w,s.t,s.m);
+  if(s.w==='h')speakTextHuman(s.t,null,go);else if(s.w==='g')speakAs('guest',s.t,go);else audSay(s.m,s.t,go);
+ })();
+}
+function pickGroup(n){const sd=Math.random()<.5?-1:1,g=shuffle(AUD.filter(a=>hasArms(a)&&Math.sign(a.g.position.x)===sd)).slice(0,n);return{sd:sd,g:g,who:g[0],ids:g.map(a=>a.i)}}
+const onlyThis=a=>hand.forEach((h,i)=>h.t=(i===a.i)?1:0);
+const outro=()=>({w:'h',t:nr('out',OUT),f:rel});
+
+function segQuiz(){
+ const q=nrP('mc_aud_q',AQ,x=>x.q),gr=pickGroup(4+(Math.random()<.5?1:0)),w=gr.who,ok=Math.random()<.74,a=ok?q.c:P(q.w),conf=ok&&Math.random()<.7;
+ const x={n:nm(w),u:username,c:q.c,a:a,q:q.q};
+ const st=[
+  {w:'h',t:F(nr('aq_i',QI),x),f:camBoth},
+  {w:'h',t:F(nr('aq_q',QQ),x)},
+  {w:'h',t:nr('aq_h',QH),f:()=>{camSide(gr.sd);raise(gr.ids)}},
+  {d:1500},
+  {w:'h',t:F(nr('aq_p',QP),x),f:()=>{onlyThis(w);pickMember(w);camMem(w)}},
+  {w:'a',m:w,t:F(conf?nr('aq_ac',QAC):nr('aq_au',QAU),x),f:()=>{lowerAll()}},
+  {w:'h',t:F(ok?nr('aq_rc',QRC):nr('aq_rw',QRW),x),f:()=>{ok?playApplause():playGroan()}},
+  {w:'a',m:w,t:F(ok?nr('aq_tc',QTC):nr('aq_tw',QTW),x)}];
+ if(Math.random()<.5)st.push({w:'g',t:ok?nr('aq_gc',QGC):nr('aq_gw',QGW),f:rel});
+ st.push(outro());return st;
+}
+function segPoll(){
+ const frac=P([.3,.55,.8,1]),cls=frac<.4?'few':frac<.7?'some':frac<1?'most':'all',pool=AUD.filter(hasArms),sel=shuffle(pool).slice(0,Math.max(2,Math.round(pool.length*frac))),sp=sel[0];
+ const x={n:nm(sp),u:username};
+ const st=[
+  {w:'h',t:nr('po_i',POI)+' '+nr('po_p',PP),f:camBoth},
+  {f:()=>raise(sel.map(a=>a.i)),d:1700},
+  {w:'h',t:nr('po_'+cls,POR[cls]),f:()=>camSide(-1)},
+  {f:()=>camSide(1),d:1900},
+  {w:'h',t:F(nr('po_y',POY),x),f:()=>{onlyThis(sp);pickMember(sp);camMem(sp)}},
+  {w:'a',m:sp,t:nr('po_a',POA),f:()=>lowerAll()}];
+ if(Math.random()<.5)st.push({w:'g',t:nr('po_g',POG),f:rel});
+ st.push(outro());return st;
+}
+function segChat(){
+ const n=Math.random()<.4?2:1,st=[{w:'h',t:nr('ct_i',CHI),f:camBoth}],used=[];
+ for(let k=0;k<n;k++){
+  const tp=nr('ct_t',TOP),id=TOP.indexOf(tp),gr=pickGroup(3),w=gr.who,x={n:nm(w),u:username};
+  st.push({w:'h',t:F(nr('ct_q'+id,tp.q),x),f:()=>{camSide(gr.sd);raise(gr.ids)}});
+  st.push({w:'a',m:w,t:F(nr('ct_a'+id,tp.a),x),f:()=>{onlyThis(w);pickMember(w);camMem(w)}});
+  st.push({w:'h',t:F(nr('ct_r'+id,tp.r),x),f:()=>lowerAll()});
+  if(tp.g)st.push({w:'g',t:nr('ct_g'+id,tp.g),f:rel});
+ }
+ st.push(outro());return st;
+}
+function segAsk(){
+ const it=nr('as_t',ASK),gr=pickGroup(2),w=gr.who,x={n:nm(w),u:username};
+ return [
+  {w:'h',t:F(nr('as_i',ASI),x),f:()=>{camSide(gr.sd);raise(gr.ids)}},
+  {w:'a',m:w,t:F(it.q,x),f:()=>{onlyThis(w);pickMember(w);camMem(w)}},
+  {w:'g',t:F(P(it.a),x),f:rel},
+  {w:'h',t:F(P(it.r),x)},
+  outro()];
+}
+const SEGS={quiz:segQuiz,poll:segPoll,chat:segChat,ask:segAsk};
+
+/* the break after a correct answer: sometimes an audience round, else the normal chit-chat */
+const oChat=window.mcChat;
+window.mcChat=function(next){
+ qOn=false;if(ov.mode==='tv')ov.mode=null;
+ if(AUD.length&&!M3.busy&&localStorage.getItem('mc_nochat')!=='1'&&Math.random()<AUD_CHANCE){
+  try{const st=SEGS[nr('seg_t',['quiz','poll','chat','ask'])]();runSeg(st,next);return}catch(e){stopSeg()}
+ }
+ return typeof oChat==='function'?oChat.apply(this,arguments):next&&next();
+};
+
+/* =====================================================
+   7. WIRING: question state, camera cuts to the wall screen
+   ===================================================== */
+wrap('loadNextQuestion',function(o,a){stopSeg();qOn=true;hadCorrect=false;lastSig='';if(ov.mode==='tv')ov.mode=null;return o.apply(this,a)});
+['showIntro','offerBreak','levelComplete','toMenu','resetGameState','beginGame','levelUp'].forEach(n=>wrap(n,function(o,a){qOn=false;lastSig='';stopSeg();ov.mode=null;return o.apply(this,a)}));
+wrap('walkAway',function(o,a){stopSeg();return o.apply(this,a)});
+wrap('speakTextHuman',function(o,a){
+ a=Array.prototype.slice.call(a);const t=a[0];
+ if(typeof t==='string'&&!segOn){
+  if(/^For \$/.test(t)){if(!M3.busy&&Math.random()<TV_Q_CHANCE){setCam('tv');tvWhy='q'}else if(ov.mode==='tv'&&tvWhy==='q')ov.mode=null}
+  else if(/^D\. /.test(t)){const e=a[2];a[2]=function(){if(ov.mode==='tv'&&tvWhy==='q')ov.mode=null;if(e)return e.apply(this,arguments)}}
+ }
+ return o.apply(this,a);
+});
+
+/* every frame */
+const prevPost=window.mcPost;
+window.mcPost=function(n){
+ if(prevPost)prevPost(n);
+ const t=n/1000;
+ try{
+  animAudience(t);
+  if(dustPts){const p=dustPts.geometry.attributes.position.array;for(let i=0;i<dustBase.length;i++){const b=dustBase[i];p[i*3]=b[0]+Math.sin(t*.18+b[3])*.7;p[i*3+1]=b[1]+((t*.12+b[3])%1)*.8+Math.sin(t*.3+b[3]*2)*.2;p[i*3+2]=b[2]+Math.cos(t*.15+b[3])*.6}dustPts.geometry.attributes.position.needsUpdate=true}
+  sht.offset.x=(t*.012)%1;
+  neon.forEach((m,i)=>m.material.color.setHSL((t*.12+i*.25)%1,.9,.55));
+  camOverride();
+ }catch(e){}
+};
+
+/* =====================================================
+   8. HARDER QUESTIONS
+   ===================================================== */
+const HQ=`6|Which animal do you need Seagrass to breed?|Turtle|Axolotl|Dolphin|Frog
+6|Which villager profession uses a Barrel as its job site?|Fisherman|Butcher|Farmer|Shepherd
+6|Which villager profession uses a Smoker?|Butcher|Fisherman|Cleric|Armorer
+6|Which villager profession uses a Cauldron?|Leatherworker|Cleric|Farmer|Mason
+6|What do you need, besides 8 Planks, to craft a Jukebox?|Diamond|Emerald|Gold Ingot|Redstone
+6|How many Diamonds does an Enchanting Table need?|2|1|3|4
+6|Which enchantment cannot be combined with Fortune?|Silk Touch|Efficiency|Unbreaking|Looting
+6|What does the Aqua Affinity enchantment improve?|Mining speed underwater|Swimming speed|Breathing time|Night vision underwater
+6|Where do you find Wet Sponges?|Ocean Monuments|Shipwrecks|Ruined Portals|Desert Wells
+6|What does the Curse of Binding stop you from doing?|Taking the item off|Placing the item|Repairing the item|Enchanting the item
+6|Creepers killed by a Skeleton's arrow drop what?|A Music Disc|Only Gunpowder|A Diamond|A Totem
+6|What do you need besides Cobblestone to craft a Brewing Stand?|A Blaze Rod|A Nether Star|A Glass Bottle|Redstone
+7|Which animal needs Cactus to breed?|Camel|Sniffer|Armadillo|Goat
+7|Which animal needs Torchflower Seeds to breed?|Sniffer|Camel|Frog|Allay
+7|Which food do you need to breed Striders?|Warped Fungus|Crimson Fungus|Nether Wart|Glow Berries
+7|Which food do you need to breed Hoglins?|Crimson Fungus|Warped Fungus|Nether Wart|Golden Carrot
+7|What do you feed an Axolotl to breed it?|Bucket of Tropical Fish|Raw Cod|Kelp|Seagrass
+7|What do you use to breed Foxes?|Sweet Berries|Raw Chicken|Wheat|Carrots
+7|What tool gets you Scutes from an Armadillo?|Brush|Shears|Bucket|Axe
+7|Which mob can drop a Nautilus Shell?|Drowned|Guardian|Squid|Turtle
+7|Which mob guards Bastion Remnants?|Piglin Brute|Hoglin|Wither Skeleton|Zombified Piglin
+7|Which villager profession uses a Smithing Table?|Toolsmith|Armorer|Weaponsmith|Mason
+7|Which villager profession uses a Stonecutter?|Mason|Toolsmith|Cleric|Armorer
+7|Which update added Pandas?|Village and Pillage|Update Aquatic|Nether Update|Buzzy Bees
+7|Which update added Striders and Hoglins?|Nether Update|Update Aquatic|Caves and Cliffs|Village and Pillage
+7|Which update added the Ancient City?|The Wild Update|Caves and Cliffs|Trails and Tales|Nether Update
+7|What can a Dispenser do with a Bucket of Water that a Dropper cannot?|Place the water|Fill the bucket|Drink it|Freeze it
+7|How many Cobblestone does a Piston need?|4|3|6|8
+7|How many Iron Ingots does a Cauldron need?|7|5|8|4
+7|What do you need, besides 8 Sticks, to craft an Item Frame?|Leather|Paper|String|Wool
+7|What do you need, besides 8 Sticks, to craft a Painting?|Wool|Leather|Paper|Planks
+7|Zombified Piglins used to be called what?|Zombie Pigmen|Pig Zombies|Nether Zombies|Piglin Zombies
+7|What happens if you name a sheep jeb_ with a Name Tag?|It cycles through rainbow colours|It turns invisible|It becomes giant|It explodes
+7|What happens if you name a mob Dinnerbone?|It turns upside down|It turns invisible|It becomes giant|It turns rainbow
+8|Which enchantment cannot be combined with Multishot on a Crossbow?|Piercing|Quick Charge|Unbreaking|Mending
+8|Which enchantment cannot be combined with Depth Strider?|Frost Walker|Aqua Affinity|Feather Falling|Respiration
+8|Which enchantment cannot be combined with Protection?|Blast Protection|Thorns|Unbreaking|Mending
+8|How many Elder Guardians guard an Ocean Monument?|3|1|2|5
+8|How many seconds do you stand in a Nether portal before travelling in Survival mode?|4|2|7|10
+8|How long is a Creeper's fuse once it starts hissing?|1.5 seconds|0.5 seconds|3 seconds|5 seconds
+8|Which structure can contain the Netherite Upgrade Smithing Template?|Bastion Remnant|Nether Fortress|Ancient City|Stronghold
+8|Which update added the Elytra and the Shield?|The Combat Update|The Bountiful Update|The Frostburn Update|Update Aquatic
+8|In which update were Phantoms added?|Update Aquatic|Village and Pillage|Nether Update|Caves and Cliffs
+8|Microsoft bought Mojang for about how many billion dollars?|2.5|1|5|0.5
+8|Which of these logs can NOT burn?|Crimson Stem|Oak Log|Birch Log|Mangrove Log
+8|How many Obsidian blocks does a Beacon need?|3|5|1|9
+8|How many Iron Ingots does a Smithing Table need?|2|1|3|4
+8|What do you need, besides Cobblestone and Redstone, to craft an Observer?|Nether Quartz|Glowstone|Gold Ingot|Lapis Lazuli
+8|How many slots does an Ender Chest have?|27|9|54|36
+8|Rotten Flesh restores how many hunger points?|4|2|6|1
+8|In which year did Minecraft Alpha begin?|2010|2009|2011|2012
+9|From how many blocks high does a fall kill a full-health player with no armor?|23|18|20|27
+9|A Hopper moves how many items per second?|2.5|1|5|10
+9|In which structure can you find the Silence Armor Trim?|Ancient City|End City|Desert Temple|Stronghold
+9|What signal strength does an arrow in the exact centre of a Target block give?|15|10|8|1
+9|How many redstone ticks of delay does a Repeater give at its maximum setting?|4|2|8|16
+9|What is the chance, in percent, that an Eye of Ender breaks when thrown?|20|50|10|5
+9|Disc Fragment 5 can be found in which structure?|Ancient City|Mineshaft|Bastion Remnant|Desert Pyramid
+9|How many Netherite Ingots do you need to upgrade a full set of diamond armor?|4|8|2|9
+9|What do you get by naming a Rabbit Toast?|A special skin|Invisibility|Rainbow colours|Wings
+10|How many strongholds generate in a Java Edition world?|128|3|64|256
+10|Slimes spawn in Slime Chunks below which Y level?|40|63|0|20`
+ .split('\n').map(l=>{const p=l.split('|').map(s=>s.trim());return{d:+p[0],q:p[1],c:p[2],w:p.slice(3,6)}}).filter(b=>b.d&&b.q&&b.c&&b.w.length===3);
+const HK='mc_hard_hist_v1';let hh=[];try{hh=JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){}
+wrap('generateQuestion',function(o,a){
+ const idx=currentQuestionIdx,sh=idx>=3?HARDER:0,target=Math.min(10,1+(idx+sh+(level-1)*15)*.3);
+ if(target>=4&&Math.random()<Math.min(.7,(target-3)/5)){
+  let c=HQ.filter(b=>Math.abs(b.d-target)<=1.8&&hh.indexOf(b.q)<0);
+  if(!c.length){hh=[];c=HQ.filter(b=>Math.abs(b.d-target)<=1.8)}
+  if(c.length){const b=P(c);hh.push(b.q);try{localStorage.setItem(HK,JSON.stringify(hh))}catch(e){}
+   const q=mk(b.q,b.c,b.w);q.key='hq|'+b.q;return q}
+ }
+ currentQuestionIdx=idx+sh;
+ try{return o.apply(this,a)}finally{currentQuestionIdx=idx}
+});
+})();
+</script>
 </body>
 </html>

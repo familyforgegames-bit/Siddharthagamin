@@ -6524,7 +6524,7 @@ function card(g,W,H,mode){
   let fill='rgba(10,24,52,.92)',stroke='#2ec4ff',tc='#fff';
   if(s==='l'){fill='#6b4a00';stroke='#ffb703'}else if(s==='c'){fill='#0f6b3a';stroke='#4ade80'}else if(s==='w'){fill='#6b1018';stroke='#ff4d5a'}
   else if(s==='x'){fill='rgba(30,30,30,.6)';stroke='#444';tc='#666'}else if(!show){fill='rgba(10,24,52,.4)';stroke='#1a3a5a'}
-  const isAns=mode==='host'&&i===ans&&s!=='x';
+ const isAns=false;
   if(isAns&&s!=='c'){stroke='#4ade80'}
   rr(g,x,y,ow,oh,12*u);g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=(isAns?4:3)*u;if(isAns)g.setLineDash([10*u,6*u]);g.stroke();g.setLineDash([]);
   g.beginPath();g.arc(x+24*u,y+oh/2,15*u,0,6.283);g.fillStyle='rgba(0,0,0,.55)';g.fill();
@@ -6990,7 +6990,7 @@ function draw(m){
   var n=26,L;for(;n>13;n-=2){g.font='700 '+n+"px Rajdhani,sans-serif";L=wrapT(g,currentQ.q,w-40);if(L.length*n*1.1<=82)break}
   L.forEach(function(s,i){g.fillText(s,w/2,56+i*n*1.1)});
   for(var i=0;i<4;i++){
-    var x=14+(i%2)*248,y=130+(i>>1)*84,ok=m.mode==='host'&&i===currentQ.ans;
+    var x=14+(i%2)*248,y=130+(i>>1)*84,ok=false;
     var btn=document.getElementById('btn-opt-'+i),gone=btn&&btn.style.visibility==='hidden';
     g.fillStyle=gone?'rgba(40,40,40,.6)':ok?'#0f6b3a':'rgba(10,24,52,.95)';g.fillRect(x,y,236,72);
     g.strokeStyle=gone?'#444':ok?'#4ade80':'#2ec4ff';

@@ -9818,5 +9818,222 @@ window.mcPost=function(n){
 };
 })();
 </script>
+  <!-- =====================================================================
+  FF FINAL FIX PATCH
+  Paste this WHOLE block in minecraft-legend.html, right before the final </body>,
+  AFTER the very last script. live.html needs no change.
+
+  1. One question picker: difficulty rises with the prize, no repeats
+  2. Chit-chat only every 2-3 questions, ads stay at the safety nets
+  3. No black water-break screen. Suspense = dimmed 3D light
+  4. Guest no longer says "nice and calm..." after the question is read
+===================================================================== -->
+<style id="ff-final-css">
+/* soft vignette instead of heavy darkness; the dimming is done on the 3D light */
+#mc-tense.v{background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.38) 100%)!important;animation:none!important}
+/* the old black "off camera" screen is never shown */
+#mc-tense.b{background:transparent!important}
+#mc-tense.b .bk{display:none!important}
+</style>
+<script id="ff-final-fix">
+(function(){
+if(window.__ffFinal)return;window.__ffFinal=1;
+
+/* ---------- tuning knobs ---------- */
+var CHAT_MIN=2, CHAT_MAX=3;   /* chit-chat after this many questions (random between the two) */
+var CHATS_PER_BLOCK=1;        /* max chit-chats between two ad breaks */
+var DIM=0.45;                 /* suspense: how much the stage light dims (0 = none, 0.7 = very dark) */
+var HIST_MAX=2500;            /* how many past questions the game remembers */
+
+function wrap(n,fn){var o=window[n];if(typeof o==='function')window[n]=function(){return fn.call(this,o,arguments)}}
+
+/* =====================================================
+   1. QUESTIONS
+   ===================================================== */
+/* extra hard / tricky questions:  difficulty(1-10)|question|CORRECT|wrong|wrong|wrong */
+var BONUS=`
+7|What is the maximum stack size of Snowballs?|16|64|1|8
+7|What is the maximum stack size of Honey Bottles?|16|64|1|8
+7|What is the maximum stack size of Minecarts?|1|16|64|8
+7|How many Rails do 6 Iron Ingots and 1 Stick make?|16|6|8|32
+8|How many hunger points does a Golden Carrot restore?|6|4|8|3
+8|How long does a Furnace take to smelt one item, in seconds?|10|5|20|8
+8|How many Blaze Powder do 3 Blaze Rods give?|6|3|9|4
+8|How many Sticks do 4 Planks make when crafted into sticks?|8|4|6|16
+8|How many Cobblestone do a Furnace and a Dispenser need together?|15|16|14|12
+9|How many items can one Block of Coal smelt in a Furnace?|80|64|100|8
+9|How many items can one Dried Kelp Block smelt in a Furnace?|20|10|40|8
+9|How many Netherite Scrap do you get from smelting one Ancient Debris?|1|2|4|9
+9|Besides 4 Netherite Scrap, how many Gold Ingots craft one Netherite Ingot?|4|2|8|9
+9|How many Iron Ingots craft a full set of iron armor?|24|20|28|16
+9|How many Planks do 2 Crafting Tables and 1 Chest need together?|16|12|20|14
+9|How many hearts of damage does a 10 block fall do with no armor?|3.5|5|7|2.5
+10|How many Diamonds craft a pickaxe, axe, shovel, hoe and sword together?|11|9|10|13
+10|How many Diamonds do a diamond sword, pickaxe and axe need together?|8|6|9|7
+`;
+
+var norm=function(s){return String(s).toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()};
+var POOL=new Map();
+function add(d,q,c,w){
+  if(!q||q.length<10||!c)return;
+  var ws=[];w.forEach(function(x){if(x&&x!==c&&ws.indexOf(x)<0)ws.push(x)});
+  if(ws.length!==3)return;
+  var k=norm(q);if(POOL.has(k))return;
+  POOL.set(k,{q:q,c:c,w:ws,d:d,k:k});
+}
+function parseText(t,scale){
+  var re=/^[ \t]*(\d{1,2})\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\|([^|\n]+)$/gm,m;
+  var cl=function(s){return s.replace(/[`;\r]+$/,'').trim()};
+  while((m=re.exec(t))){
+    var d=+m[1];if(scale)d=scale[d]||d;
+    if(d<1||d>10)continue;
+    add(d,cl(m[2]),cl(m[3]),[cl(m[4]),cl(m[5]),cl(m[6])]);
+  }
+}
+/* read EVERY bank already written in this page (they all use the same line format) */
+parseText(BONUS);
+document.querySelectorAll('script').forEach(function(s){
+  var t=s.textContent||'';if(t.length<200)return;
+  parseText(t,t.indexOf('const BANK=`')>=0?{1:1.5,2:3.5,3:6}:null);
+});
+
+/* difficulty of the auto-generated questions */
+var RD={drops:2,dim:2,tier:4,ttype:4,sdim:5,craft:5,stack:5.5,health:6,food:5,potion:6,ench:6,sfeat:6};
+function estD(q){
+  var p=String(q.key||'').split('|'),t=p[0];
+  if(t==='f')return RD[p[1]]||5;
+  if(t==='r')return (RD[p[1]]||5)+1;
+  if(t==='c1')return 1;if(t==='c0')return 3;
+  if(t==='s')return p[1]==='true'?5:6.5;
+  if(t==='m')return 7;if(t==='a')return 8;
+  return 5;
+}
+function okQ(q){return q&&q.opts&&q.opts.length===4&&new Set(q.opts).size===4&&q.ans>=0}
+function qid(q){
+  var p=String(q.key||norm(q.q)).split('|');
+  if(p[0]==='f'||p[0]==='r')return 'g|'+p[1]+'|'+p[2];
+  return String(q.key||norm(q.q));
+}
+function genOne(){
+  var r=Math.random(),q=null;
+  try{
+    q=r<.22?qFwd():r<.34?qRev():r<.44?qCat(true):r<.56?qCat(false):r<.68?qStmt(true):r<.78?qStmt(false):r<.90?qCompare():qArith();
+  }catch(e){q=null}
+  if(!okQ(q))return null;
+  return {q:q,d:estD(q),id:qid(q)};
+}
+
+/* memory: this game (never repeats) + long history across games */
+var HK='ff_final_hist_v1',hist=[];
+try{hist=JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){hist=[]}
+var histSet=new Set(hist);
+function saveHist(){try{localStorage.setItem(HK,JSON.stringify(hist))}catch(e){}}
+function newRun(){return {ids:new Set(),list:[]}}
+var run=newRun();
+function toks(s){var o={},n=0;norm(s).split(' ').forEach(function(w){if(w.length>3&&!o[w]){o[w]=1;n++}});return {o:o,n:n}}
+/* same fact asked in different words: same answer + mostly the same words */
+function fuzzy(text,ans){
+  var a=toks(text),al=String(ans).toLowerCase();
+  for(var i=0;i<run.list.length;i++){
+    var r=run.list[i];if(r.ans!==al)continue;
+    var c=0;for(var w in a.o)if(r.t.o[w])c++;
+    if(a.n&&c/Math.max(1,Math.min(a.n,r.t.n))>=.6)return true;
+  }
+  return false;
+}
+var seenId=function(id){return run.ids.has(id)||histSet.has(id)};
+function near(a,t,f){
+  var m=1e9;a.forEach(function(x){var e=Math.abs(f(x)-t);if(e<m)m=e});
+  var c=a.filter(function(x){return Math.abs(f(x)-t)<=m+.7});
+  return c[Math.floor(Math.random()*c.length)];
+}
+function fromBank(b){var q=mk(b.q,b.c,b.w);q.key='ff|'+b.k;q.d=b.d;return q}
+
+/* difficulty target: rises with every question; level 2 and 3 start much higher */
+function target(){
+  var i=currentQuestionIdx,lv=Math.max(1,level),L=Math.min(2,lv-1);
+  var base=[1,5.5,8][L],slope=[.57,.32,.14][L];
+  return Math.min(10,base+i*slope);
+}
+window.generateQuestion=function(){
+  var t=target(),bank=Array.from(POOL.values()),gens=[],out=null,id=null,n,s;
+  for(n=0;n<45;n++){var g=genOne();if(g)gens.push(g)}
+  for(s=0;s<7&&!out;s++){
+    var lo=t-1-.4*s,hi=t+1+1.0*s;
+    var bs=bank.filter(function(b){return b.d>=lo&&b.d<=hi&&!seenId('b|'+b.k)&&!fuzzy(b.q,b.c)});
+    var gs=gens.filter(function(g){return g.d>=lo&&g.d<=hi&&!seenId(g.id)&&!fuzzy(g.q.q,g.q.opts[g.q.ans])});
+    if(bs.length&&(!gs.length||Math.random()<.72)){var b=near(bs,t,function(x){return x.d});out=fromBank(b);id='b|'+b.k}
+    else if(gs.length){var g2=near(gs,t,function(x){return x.d});out=g2.q;out.d=g2.d;id=g2.id}
+  }
+  if(!out){   /* everything nearby was used: take the one asked the longest time ago */
+    var c=bank.filter(function(b){return b.d>=t-1.5&&b.d<=t+2.5&&!run.ids.has('b|'+b.k)});
+    if(!c.length)c=bank.filter(function(b){return !run.ids.has('b|'+b.k)});
+    if(c.length){
+      c.sort(function(a,b){return hist.indexOf('b|'+a.k)-hist.indexOf('b|'+b.k)});
+      var b3=c[Math.floor(Math.random()*Math.min(5,c.length))];out=fromBank(b3);id='b|'+b3.k;
+    }
+  }
+  if(!out){var g3=gens[0];if(g3){out=g3.q;id=g3.id}}
+  if(!out){out=qBank();id=qid(out)}
+  /* remember it */
+  run.ids.add(id);
+  run.list.push({t:toks(out.q),ans:String(out.opts[out.ans]).toLowerCase()});
+  if(!histSet.has(id)){hist.push(id);histSet.add(id)}
+  else{var ix=hist.indexOf(id);if(ix>=0)hist.splice(ix,1);hist.push(id)}
+  if(hist.length>HIST_MAX){hist=hist.slice(-HIST_MAX);histSet=new Set(hist)}
+  saveHist();
+  return out;
+};
+window.ffQDebug=function(){return {pool:POOL.size,target:target(),history:hist.length}};
+
+/* =====================================================
+   2. CHIT-CHAT EVERY 2-3 QUESTIONS, ADS AT THE SAFETY NETS
+   ===================================================== */
+var rn=function(){return CHAT_MIN+Math.floor(Math.random()*(CHAT_MAX-CHAT_MIN+1))};
+var since=0,need=rn(),chats=0;
+var oChat=window.mcChat;
+window.mcChat=function(next){
+  since++;
+  if(since>=need&&chats<CHATS_PER_BLOCK){
+    since=0;need=rn();chats++;
+    return oChat?oChat.apply(this,arguments):(next&&next());
+  }
+  return next&&next();
+};
+wrap('offerBreak',function(o,a){since=0;chats=0;need=rn();return o.apply(this,a)});
+wrap('beginGame',function(o,a){run=newRun();since=0;chats=0;need=rn();return o.apply(this,a)});
+wrap('levelUp',function(o,a){since=0;chats=0;need=rn();return o.apply(this,a)});
+
+/* =====================================================
+   3. SUSPENSE: NO BLACK SCREEN, DIM THE LIGHT
+   ===================================================== */
+/* question 14 and 15 behave like question 10-13: tension only, no water break */
+wrap('reveal',function(o,a){
+  var real=currentQuestionIdx,swap=false;
+  if(real>=13){currentQuestionIdx=12;swap=true}
+  try{return o.apply(this,a)}finally{if(swap)currentQuestionIdx=real}
+});
+var M3=window.MC3D;
+if(M3&&M3.ren){
+  var dim=0,prevPost=window.mcPost;
+  window.mcPost=function(n){
+    if(prevPost)prevPost(n);
+    var el=document.getElementById('mc-tense'),on=!!(el&&el.classList.contains('v'));
+    dim+=((on?1:0)-dim)*.06;
+    if(dim>.003)M3.ren.toneMappingExposure*=(1-DIM*dim);
+  };
+}
+
+/* =====================================================
+   4. NO "NICE AND CALM..." LINES FROM THE GUEST
+   ===================================================== */
+var CALM=/^(Okay, I think the answer might be|Alright, my first feeling says|This looks fine\. I think it is|Okay, nice and calm|Well, my gut says [A-D] already)/;
+var oAs=window.speakAs;
+if(typeof oAs==='function')window.speakAs=function(who,text,done){
+  if(who==='guest'&&typeof text==='string'&&CALM.test(text)){if(done)setTimeout(done,0);return}
+  return oAs.apply(this,arguments);
+};
+})();
+</script>
 </body>
 </html>

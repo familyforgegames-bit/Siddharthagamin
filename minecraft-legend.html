@@ -8075,5 +8075,133 @@ window.mcPost=function(n){
 };
 })();
 </script>
+  <style id="mc-hidevol2">#mc-vol{display:none!important}</style>
+
+<script id="mc-roman-and-call">
+(function(){
+if(window.__mcRomanCall)return;window.__mcRomanCall=1;
+var P=function(a){return a[Math.floor(Math.random()*a.length)]};
+
+/* ========== 1. ROMAN NUMERALS READ AS NUMBERS ========== */
+var RW={I:'one',II:'two',III:'three',IV:'four',V:'five',VI:'six',VII:'seven',VIII:'eight',IX:'nine',X:'ten'};
+var RN='VIII|VII|III|II|VI|IV|IX|V|X|I';
+var reA=new RegExp('^([ABCD])\\. ('+RN+')\\s*$');
+var reB=new RegExp('\\b([A-D]),\\s+('+RN+')(?=\\s*[.,!?]|\\s*$)','g');
+function fixRoman(t){
+  return t.replace(reA,function(m,l,r){return l+'. '+RW[r]})
+          .replace(reB,function(m,l,r){return l+', '+RW[r]});
+}
+/* guest, friend, audience (single utterance) */
+var oSp=speechSynthesis.speak;
+speechSynthesis.speak=function(u){
+  try{var t=String(u.text||''),n=fixRoman(t);if(n!==t)u.text=n}catch(e){}
+  return oSp.call(speechSynthesis,u);
+};
+
+/* ========== 2. NATURAL PHONE CALL ========== */
+function prof(){return ((stats[username]||{}).profile)||{}}
+function friend(){return prof().friend||null}
+function fname(f){
+  var n=String(f.name||'').replace(/^(uncle|auntie|aunt|teacher)\s+/i,'');
+  return ({uncle:'Uncle ',auntie:'Auntie ',teacher:'Teacher '}[f.rel]||'')+n;
+}
+function callName(f){
+  var m=prof().g!=='f';
+  switch(f.rel){
+    case 'mother':case 'father':return m?'my son':'my daughter';
+    case 'wife':case 'husband':case 'boyfriend':case 'girlfriend':return 'honey';
+    case 'son':case 'daughter':return m?'Dad':'Mom';
+    case 'brother':case 'sister':return m?'bro':'sis';
+    case 'friend':case 'teammate':return m?'bro':username;
+    default:return username;
+  }
+}
+function sub(s,f){return s.replace(/\{u\}/g,username).replace(/\{c\}/g,callName(f))}
+
+var MOODS=['excited','nervous','confused'];
+
+/* friend picks up: does not know anything yet */
+var REPLY=[
+ "Yes, speaking. Sorry, who is this?",
+ "Yes, this is me. Who is calling, please?",
+ "Speaking! Hmm, I do not recognise this number. Who is this?"];
+
+/* friend reacts AFTER the host has introduced himself and the show */
+var REACT={
+ excited:[
+  "Wait, what? Really?! Oh my goodness, {u} is on the show? That is amazing! Okay, okay, I am listening!",
+  "Oh wow, wow, wow! I cannot believe it, {c}, you are on TV! Yes, yes, I am ready!",
+  "No way! Is that really happening? Oh, I am so excited! Okay, tell me, tell me!"],
+ nervous:[
+  "Oh no, oh no. Really? Now I am nervous! What if I get it wrong? Okay, okay, I will try my best.",
+  "Oh my goodness, {u} is on the show? My hands are shaking! Please be patient with me. Okay, I am listening.",
+  "Oh dear, that is a lot of pressure. Deep breath. Okay, I am ready, I think."],
+ confused:[
+  "Wait, wait. The Minecraft show? Hmm, I am a bit confused, but okay! I am listening.",
+  "Sorry, what? On the show? I did not expect this call at all! Okay, okay, go ahead.",
+  "Oh! Hmm, let me understand. {u} needs my help right now? Okay, I will do my best, go ahead."]
+};
+
+/* friend's answer gets the same mood */
+var OPEN={
+ excited:["Oh, this is so exciting!","Ooh, okay, okay, here we go!","Oh wow, I love this!"],
+ nervous:["Oh dear, my hands are shaking... okay, deep breath.","Okay, okay, please do not put pressure on me...","Oh, I am so nervous... okay, here goes."],
+ confused:["Hmm, wait, let me think... hmm...","Ooh, that is a tricky one... hmm, okay.","Wait, wait, let me read that again in my head... okay."]
+};
+var CLOSE={
+ excited:["Go, go, go! You can do it!","This is so much fun! Good luck!"],
+ nervous:["Oh, I hope that helps! Good luck!","Please do not be upset if I am wrong! Good luck!"],
+ confused:["Hmm, I hope that helps. Good luck!","That is my answer, so go with your heart. Good luck!"]
+};
+function styleAnswer(t,mood){
+  t=t.replace(/\s*(Good luck!|You can do it!|Best wishes!|Go get it!)\s*$/,'');
+  return P(OPEN[mood])+' '+t+' '+P(CLOSE[mood]);
+}
+
+/* friend lines: rewrite, and keep the old "is this the show?!" patch away from them */
+var oAs=window.speakAs;
+window.speakAs=function(who,text,done){
+  if(who!=='friend'||!window.__phoneActive)return oAs.apply(this,arguments);
+  var f=friend(),t=String(text||''),mood=window.__frMood||P(MOODS);
+  if(f){
+    if(/^Yes, (speaking|this is)/.test(t))t=P(REPLY);
+    else if(/[Oo]ption [A-D]\b|could be|torn between/.test(t))t=styleAnswer(t,mood);
+  }
+  var keep=window.__phoneActive;window.__phoneActive=0;   /* only for this one synchronous call */
+  try{return oAs.call(this,who,t,done)}finally{window.__phoneActive=keep}
+};
+
+/* host: new two-part introduction with the friend's reaction in between */
+var oS=window.speakTextHuman;
+window.speakTextHuman=function(t){
+  var a=Array.prototype.slice.call(arguments);
+  if(typeof t==='string'){
+    a[0]=fixRoman(t);
+    var f=window.__phoneActive?friend():null;
+    if(f&&/^(I am Siddhartha from Who Wants|This is Siddhartha, from Who Wants)/.test(t)){
+      var self=this,mood=P(MOODS),he=prof().g==='f'?'she':'he',nm=fname(f),u=username,
+          stake=fmt(prize(currentQuestionIdx)),n=currentQuestionIdx+1,end=a[2];
+      window.__frMood=mood;
+      var part1=P([
+        'Hello '+nm+'! This is Siddhartha, the host of Who Wants to Be a Minecraft Legend. I have '+u+' here in the studio, playing for '+stake+', and '+he+' has chosen to phone you for help!',
+        'Hi '+nm+', I am Siddhartha, host of Who Wants to Be a Minecraft Legend, live on air! '+u+' is sitting right here, playing for '+stake+', and you are the phone a friend!',
+        'Thank you for picking up, '+nm+'! My name is Siddhartha, and I host Who Wants to Be a Minecraft Legend. '+u+' is playing for '+stake+' on question '+n+', and '+he+' would like your help.']);
+      var part2=P([
+        'Yes, it is all real, and you are live on air! You have thirty seconds. The next voice you hear will be '+u+'\'s, and your clock starts as soon as I stop talking. Good luck!',
+        'Do not worry, just relax. You have thirty seconds, and '+u+' will read the question and the options. Your clock starts as soon as I stop talking. Here we go!',
+        'Take a breath, you are doing fine. You have thirty seconds to help, and the next voice will be '+u+'\'s. The clock starts right after I finish. Good luck!']);
+      var reaction=sub(P(REACT[mood]),f);
+      return oS.call(self,part1,a[1],function(){
+        window.speakAs('friend',reaction,function(){oS.call(self,part2,null,end)});
+      });
+    }
+  }
+  return oS.apply(this,a);
+};
+/* new call = new random mood */
+var oUP=window.usePhone;
+if(typeof oUP==='function')window.usePhone=function(){window.__frMood=null;return oUP.apply(this,arguments)};
+})();
+</script>
 </body>
 </html>

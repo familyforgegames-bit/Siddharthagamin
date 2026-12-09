@@ -5928,10 +5928,17 @@ window.mcSetMob=function(k){
     B(.7,.8,.3,M('#6b4a2a'),0,1.3,-.42,b);
   }
   G.face(0);
-  var src=(k==='me'||k==='son')&&get(k);
+   var FILES={me:'fatherforge.jpg', son:'lionforge-closeup.jpg'};   /* change names here */
+  var src=FILES[k]&&(get(k)||FILES[k]);
   if(src){
     var im=new Image();
-    im.onload=function(){if(window.__mcMob===k){photo=im;face.visible=true;drawFace(0)}};
+    im.onload=function(){
+      if(window.__mcMob!==k)return;
+      var c=document.createElement('canvas');c.width=c.height=256;
+      var s=Math.min(im.width,im.height);
+      c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);
+      photo=c;face.visible=true;drawFace(0);
+    };
     im.src=src;
   }
 };

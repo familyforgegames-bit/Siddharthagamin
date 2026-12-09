@@ -5869,8 +5869,6 @@ var CH={
  robot:['Lantern Robot','🤖','#c9a45c','#8a6a34','#4d4030','#5ff5ff'],
  pilot:['Star Pilot','🚀','#d9a47f','#e8e8f0','#4a5a8a','#1c6fd0'],
  ranger:['Forest Ranger','🌲','#c68b67','#3f6b2f','#4a3320','#244a1c'],
- me:['Photo Hero','📷','#d9a47f','#7a1f2b','#222936','#333333'],
- son:['Junior Hero','⭐','#e2b08c','#1d4fa0','#222936','#333333']
 };
 var extras=[], photo=null;
 function get(k){try{return localStorage.getItem('ff_face_'+k)}catch(e){return null}}
@@ -5962,8 +5960,7 @@ sv();
 var box=document.createElement('div');box.className='mode-card';
 box.innerHTML='<div class="mode-title" style="font-size:12px">MY CHARACTER</div>'
  +'<select id="ff-pick" style="width:100%;padding:10px">'+MOBL.map(function(m){return '<option value="'+m[0]+'">'+m[2]+'</option>'}).join('')+'</select>'
- +'<p>My photo: <input type="file" accept="image/*" data-k="me"></p>'
- +'<p>Son photo: <input type="file" accept="image/*" data-k="son"></p>';
+;
 document.getElementById('view-modes').appendChild(box);
 var pickEl=box.querySelector('#ff-pick');
 function use(k){

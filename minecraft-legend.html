@@ -7083,5 +7083,41 @@ setInterval(function(){
 },250);
 })();
 </script>
+  <style id="mc-nocap-css">
+#aud-cap{display:none!important}   /* no caption during the audience rounds */
+</style>
+<script id="mc-guest-cam-lock">
+(function(){
+var M3=window.MC3D;
+if(!M3||window.__mcGuestLock)return;window.__mcGuestLock=1;
+
+var gSpeaking=false,gTimer=0;
+function gOn(len){gSpeaking=true;clearTimeout(gTimer);gTimer=setTimeout(function(){gSpeaking=false},len*130+4000)}
+function gOff(){gSpeaking=false;clearTimeout(gTimer)}
+
+/* guest starts talking -> lock the camera on the guest until the line ends */
+var oAs=window.speakAs;
+window.speakAs=function(who,text,done){
+  var d=done;
+  if(who==='guest'){
+    gOn(String(text||'').length);
+    d=function(){gOff();if(done)return done.apply(this,arguments)};
+  }else gOff();
+  return oAs.call(this,who,text,d);
+};
+/* host or anyone else talks, or speech is stopped -> release the lock */
+var oH=window.speakTextHuman;
+window.speakTextHuman=function(){gOff();return oH.apply(this,arguments)};
+var oS=window.stopSpeech;
+window.stopSpeech=function(){gOff();return oS.apply(this,arguments)};
+
+/* every frame, after all other camera code: keep the guest close-up while the guest talks */
+var prev=window.mcPost;
+window.mcPost=function(n){
+  if(gSpeaking&&!M3.busy)window.mcCamForce='g';
+  if(prev)prev(n);
+};
+})();
+</script>
 </body>
 </html>

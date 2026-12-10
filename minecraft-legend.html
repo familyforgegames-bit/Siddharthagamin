@@ -9438,13 +9438,13 @@ var M3=window.MC3D;
 if(!M3||!window.THREE||window.__ffFightPatch)return;window.__ffFightPatch=1;
 
 /* ---------- tuning knobs ---------- */
-var SCOLD_CHANCE=0.45;     /* chance that a break after a correct answer starts with the host scolding the mobs */
+var SCOLD_CHANCE=0;     /* chance that a break after a correct answer starts with the host scolding the mobs */
 var SCOLD_COOLDOWN=90000;  /* ms between two scoldings */
 var CALM_MS=70000;         /* how long the mobs stay quiet after being scolded */
 var JOKE_CHANCE=0.28;      /* chance of a joke break */
 var BANK_CHANCE=0.5;       /* chance that a question comes from the new bank */
-var FIGHT_SOUND=0.03;      /* punch loudness (0 = silent) */
-var SHOW_FIGHT=true;       /* false = no fighting mobs */
+var FIGHT_SOUND=0;      /* punch loudness (0 = silent) */
+var SHOW_FIGHT=false;       /* false = no fighting mobs */
 var GFX=true;              /* string lights, floor light pools, XP orbs */
 /* where the fights happen (x, z). Left / middle / right of the stage floor */
 var ARENAS=[
@@ -10061,7 +10061,7 @@ var CHAT_MIN=2, CHAT_MAX=3;   /* chit-chat after this many questions (random bet
 var CHATS_PER_BLOCK=1;        /* max chit-chats between two ad breaks */
 var DIM=0.45;                 /* suspense: how much the stage light dims (0 = none, 0.7 = very dark) */
 var HIST_MAX=2500;            /* how many past questions the game remembers */
-var BRAWL_CHANCE=0.6;         /* chance that a chit-chat break starts with a mob fight + host scolding (0 = never) */
+var BRAWL_CHANCE=0;         /* chance that a chit-chat break starts with a mob fight + host scolding (0 = never) */
 var BRAWL_COOLDOWN=120000;    /* ms between two fights */
 var FIGHT_MS=6500;            /* how long the mobs fight before the host steps in */
 
